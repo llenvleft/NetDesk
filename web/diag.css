@@ -1,0 +1,87 @@
+.dg-root, .dg-root .card, .dg-grid > * {min-width:0}
+.dg-root .tablewrap {max-height:62vh;overflow:auto}
+.dg-root .dg-list {max-height:460px}
+.dg-root th {position:sticky;top:0;z-index:1;background:#f4f7fa}
+.dg-root td {vertical-align:middle;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dg-root .dg-empty {text-align:center;padding:36px;color:#6d8390}
+.dg-root .dg-device,.dg-root .dg-adapter {flex:1 1 190px;width:0;min-width:165px;max-width:620px}
+.dg-root .dg-file {display:none}
+.dg-root .dg-action {max-width:100%;min-width:265px}
+.dg-help,.dg-notes,.dg-detail,.dg-root .muted {font-size:13px;line-height:1.7}
+.dg-help {color:#53697a}
+.dg-help summary {color:#087f74;cursor:pointer;width:max-content}
+.dg-error {color:#ab4722}
+.dg-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.dg-state,.dg-rate {font-weight:600;color:#087f74;overflow-wrap:anywhere}
+.dg-chart {display:block;width:100%;height:105px;margin:12px 0}
+.dg-chart.dg-tall {height:215px;margin:0}
+.dg-rate {display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;padding:14px 16px;background:#edf8f5;border-radius:10px}
+.dg-rate + .dg-rate {color:#436fcb;background:#eff4fc}
+.dg-rate strong {font-size:23px;font-variant-numeric:tabular-nums}
+.dg-rate span:last-child {font-size:12px;margin-left:auto;font-weight:400}
+.dg-notes {white-space:pre-line;margin:8px 0}
+.dg-filters input {min-width:115px;width:130px;flex:1 1 130px}
+.dg-root .dg-search {width:270px;max-width:100%}
+.dg-detail {overflow-wrap:anywhere;background:#eff7f6;color:#26635b;padding:10px 14px;border-radius:8px;font-variant-numeric:tabular-nums}
+.dg-list tr[data-packet] {cursor:pointer}
+.dg-list tr[data-packet]:hover td,.dg-list tr.dg-selected td {background:#ecf9f7}
+.dg-list tr[data-packet] td {padding-block:8px}
+.dg-list tr[data-packet] button {color:#087f74;padding:0;border:0;background:none;min-height:0;height:auto}
+.dg-terminal {background:#172c3c;color:#e7f4f6;border-radius:10px;padding:18px;min-height:110px;margin:0;overflow:auto;font:13px/1.75 ui-monospace,Consolas,monospace;tab-size:4}
+@media(max-width:880px){.dg-grid{grid-template-columns:minmax(0,1fr)}}
+.qa {border-color:#cddfe2;display:grid;gap:13px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.qaTitle,.qaActions,.qaPrompts,.qaEvidence{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.qaTitle small{margin-right:auto}
+.qaIcon{background:#e4f5f2;color:#087f74;border-radius:10px;width:34px;height:34px;display:grid;place-items:center}
+.qaPrompts button,.qaEvidence button{font-size:12px;min-height:29px;padding:5px 10px;font-weight:500;border-radius:7px}
+.qaPrompts button{color:#436078;background:#f7f9fc;border:1px solid #e2e9f0}
+.qaPrompts button:hover,.qaEvidence button:hover{background:#def4f0;color:var(--teal);border-color:#93d4c9}
+.qaCompose{border:1px solid #cad9e3;border-radius:11px;padding:11px 13px;transition:.15s}
+.qaCompose:focus-within{border-color:#48b5a7;box-shadow:0 0 0 3px #097c7410}
+.qaCompose textarea{width:100%;padding:0;border:0;resize:vertical;font:inherit;outline:none;min-height:46px;background:none}
+.qaCompose textarea:disabled{opacity:.78}
+.qaActions{margin-top:4px}
+.qaActions select{min-height:32px;padding:5px 9px;max-width:min(240px,48%)}
+.qaHint{flex:1;min-width:115px}
+.qaMessage,.qaPrivacy,.qaLimit,.qaRange{font-size:12px;line-height:1.65;color:#677f92}
+.qaMessage{color:#9c531c}
+.qaLatest:empty,.qaMessage:empty,.qaEvidence:empty{display:none}
+.qaLatest,.qaPast details{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.qaPast>summary{font-size:13px;color:var(--teal)}
+.qaPast details{margin-top:12px}
+.qaQuestion{white-space:pre-wrap;padding:9px 14px;background:#eff5f9;border-radius:10px 10px 2px 10px;justify-self:end;max-width:90%;color:#2c4960}
+.qaFinding{background:#f6fafb;border-radius:9px;padding:11px 15px;border-left:3px solid #5cafa4}
+.qaFinding.warn{border-color:#dd9541;background:#fff9f1}
+.qa summary{cursor:pointer;font-weight:600}
+.qaFinding p,.qaNext,.qaInterpret p{font-size:13px;line-height:1.8;color:#314d61;margin-top:7px}
+.qaNext strong{color:#08796f;margin-right:7px}
+.qaEvidence{margin-top:8px}
+.qaEvidence button{font-variant-numeric:tabular-nums;color:#086e65;border-color:#d7e5e8}
+.qaEvidence button span{color:#647c90}
+.qaPacket{font-size:13px;margin-top:9px;border-radius:8px;background:#fff;border:1px solid #e2e8ed;padding:9px 13px;line-height:1.8}
+.qaInterpret{background:#f2f5ff;padding:13px 15px;border-radius:9px;color:#325498}
+.qaInterpret p{white-space:pre-wrap}
+.qaFlows summary{font-size:13px;color:#46637c;padding:5px 0}
+.qaFlows .tablewrap{max-height:255px;margin-top:6px}
+.qaFlows td{padding:3px 9px}
+.qaDialog{max-height:92vh;overflow:auto;overscroll-behavior:contain;box-shadow:0 16px 60px #19375529;overflow-wrap:anywhere}
+.qaDialog .field{min-width:0;grid-template-columns:minmax(0,1fr)}
+.qaDialog .qForm,.qaDialog .qAccess{display:grid;gap:13px;grid-template-columns:minmax(0,1fr)}
+.qaDialog .qTabs{display:flex;gap:12px;margin:8px 0 18px;border-bottom:1px solid var(--line)}
+.qTabs button{background:none;border:0;border-radius:0;color:var(--muted);border-bottom:2px solid transparent}
+.qTabs button[aria-pressed=true]{border-color:var(--teal);color:var(--teal)}
+.qGrid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.qKeyRow{grid-template-columns:minmax(0,1fr) auto}
+.qForget{font-size:13px;padding:7px 0}
+.qStatus:not(:empty),.qHttp{padding:10px 13px;background:#fff6e9;color:#865221;font-size:13px;border-radius:8px}
+.qStatus:not(:empty){margin-top:12px}
+.qTarget{padding:12px 15px;background:#eff8f7;color:#126960;border-radius:9px;margin:12px 0}
+.qaDialog pre{color:#25445e;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:12px;background:#f5f8fb;padding:14px;max-height:32vh;overflow:auto;border-radius:8px;margin:0}
+.qaDialog summary,.qaInterpret summary{cursor:pointer;color:var(--teal);font-size:13px}
+.qaDialog p,.qaInterpret details{color:#4a6479;font-size:13px;line-height:1.7}
+.qaDialog details[open] summary,.qaInterpret details[open] summary{margin-bottom:8px}
+.qSelected{max-width:100%;flex:1}
+.qDelete{color:#ad5129}
+.qaDialog small{line-height:1.7}
+
+.qaDialog .qPreview{line-height:1.65;font-family:inherit;font-size:13px}

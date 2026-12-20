@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>NetDesk</string>
+<key>CFBundleIdentifier</key><string>cn.netdesk.toolbox</string>
+<key>CFBundleName</key><string>NetDesk</string>
+<key>CFBundleDisplayName</key><string>NetDesk</string>
+<key>CFBundleIconFile</key><string>desk.icns</string>
+<key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+<key>CFBundleShortVersionString</key><string>1.10.1</string>
+<key>CFBundleVersion</key><string>22</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSLocationUsageDescription</key><string>仅在分析 Wi-Fi 时用于读取附近网络的名称和接入点地址。</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>仅在分析 Wi-Fi 时用于读取附近网络的名称和接入点地址。</string>
+<key>NSLocalNetworkUsageDescription</key><string>按你选择的设备清单进行连通性检查，或与配对设备进行内网测速。</string>
+<key>LSMinimumSystemVersion</key><string>12.3</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>

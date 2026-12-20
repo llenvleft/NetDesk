@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 230">
+<defs>
+<linearGradient id="t" x2=".9" y2=".8"><stop stop-color="#82f6df"/><stop offset="1" stop-color="#29a7aa"/></linearGradient>
+<linearGradient id="f" x2=".9" y2=".4"><stop stop-color="#20677a"/><stop offset="1" stop-color="#163d59"/></linearGradient>
+<linearGradient id="s" x2=".1" y2="1"><stop stop-color="#1a8a91"/><stop offset="1" stop-color="#125366"/></linearGradient>
+<pattern id="grid" width="60" height="30" patternUnits="userSpaceOnUse"><path d="M0 15L30 0 60 15 30 30Z" stroke="#88feea" stroke-opacity=".1" fill="none" stroke-width=".75"/></pattern>
+<g id="unit" stroke-linejoin="round" stroke="#59d7ca" stroke-width=".95">
+<path d="M0 0l70 35v22L0 22Z" fill="url(#f)"/><path d="M70 35l70-35v22L70 57Z" fill="url(#s)"/>
+<path d="M0 0l70-35 70 35-70 35Z" fill="url(#t)"/>
+<path d="M10 15l22 11m-22-7l22 11" stroke="#82f4d8" stroke-width="1.8"/>
+<path d="M52 36l4 2m4 2l4 2" stroke="#adebc8" stroke-width="3"/>
+<path d="M84 36v7m6-10v7m6-10v7m6-10v7m6-10v7m6-10v7m6-10v7m6-10v7" stroke="#0b485f" stroke-width="3"/>
+</g>
+<g id="node"><path d="M-26 0L0-13 26 0v9L0 22-26 9Z" fill="#185773" stroke="#3ac2bc"/><path d="M-26 0L0-13 26 0 0 13Z" fill="#33aeab" stroke="#7beedb"/><ellipse rx="11" ry="5" fill="#abffeb"/><circle cy="-21" r="4" fill="#77ffdd"/><path d="M0 0v-21" stroke="#9affed" stroke-dasharray="3 2"/></g></defs>
+<rect x="0" y="5" width="460" height="230" fill="url(#grid)"/>
+<g fill="none" stroke="#50ceb8" stroke-width="1.4"><path d="M12 154l95-47 134 67 75-38 57 28 73-37M120 208l170-86 64 32M95 77l162 81 130-65M81 174l87-44M384 56l-78 39"/><path d="M39 125L139 75 215 113 326 57L430 109M30 162l148 74" stroke-dasharray="5 5" opacity=".65"/></g>
+<use href="#node" x="100" y="72"/><use href="#node" x="385" y="56"/>
+<path d="M153 145L245 99 337 145 245 191Z" fill="#0a3c50" stroke="#56d8bd"/><use href="#unit" x="175" y="114"/><use href="#unit" x="175" y="86"/><use href="#unit" x="175" y="58"/>
+<path d="M210 59l14 7 16-16 9 18 16-15 12 6" stroke="#126577" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<use href="#node" x="82" y="174"/><use href="#node" x="371" y="164"/>
+<g fill="#8affe3"><circle cx="33" cy="144" r="3"/><circle cx="147" cy="195" r="3"/><circle cx="411" cy="145" r="3"/><circle cx="336" cy="118" r="3"/><circle cx="53" cy="118" r="2"/><circle cx="132" cy="119" r="2"/></g></svg>
