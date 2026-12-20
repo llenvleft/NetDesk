@@ -2,9 +2,9 @@
 
 用一张拓扑图记录家庭网络，在同一个桌面应用中检查连通性、测量网速、分析抓包。支持 Apple 芯片 Mac 和 Windows x64。
 
-> **源码公开，仅限个人非商业使用。** 允许个人学习、编译、私下修改和自用。未经权利人事先书面许可，不得商用、用于工作或为任何组织及客户使用。详见 [个人非商业使用许可](LICENSE)。
+> **源码公开，个人非商业自用及组织内部自用免费。** 企业、政府机关、学校等组织可在内部部署、修改和使用，包括员工为本单位开展日常网络运维。禁止收费运维、商业项目、销售或其他商业化行为，修改版同样适用。 详见 [个人及组织内部使用许可](LICENSE)。
 >
-> **Source available for personal, non-commercial use only.** Commercial, organizational and client use requires prior written permission.
+> **Free for personal non-commercial use and internal use by companies, government agencies, schools and other organizations.** Paid maintenance for others, commercial projects, resale and other commercialization are prohibited, including for modified versions.
 
 [下载试用版](https://github.com/llenvleft/NetDesk/releases/tag/v1.10.1) · [使用说明](使用说明.md) · [从源码构建](BUILD.md) · [模型与诊断 API](模型与诊断API.md) · [验证记录](验证记录.md)
 
@@ -34,10 +34,10 @@
 | 地址规划 | 计算子网、反掩码、IPv4 与 IPv6 路由汇总，按地址需求划分 VLAN |
 | 测速与诊断 | 测试公网与内网速度，查询 DNS、本机网卡和 Wi-Fi 信息 |
 | 图标与链路 | 从图片或 PowerPoint 提取图标，标注接口、IP、用途和带宽 |
-| 本地服务 | 在个人实验环境中临时启动 HTTP、FTP、TFTP、Syslog、DHCP 和 RADIUS |
+| 本地服务 | 在隔离的实验环境中临时启动 HTTP、FTP、TFTP、Syslog、DHCP 和 RADIUS |
 
 ## 数据和使用边界
 
-仅在本人有权管理的网络中使用。抓包问诊默认离线。选用外部模型前请检查请求预览，避免在问题中写入敏感信息。仅在没有其他 DHCP 服务的隔离实验网中启用 DHCP。
+仅在有权管理或获得明确授权的网络中使用。抓包问诊默认离线。选用外部模型前请检查请求预览，避免在问题中写入敏感信息。仅在没有其他 DHCP 服务的隔离实验网中启用 DHCP。
 
-本项目使用自定义的[个人非商业使用许可](LICENSE)。允许按 GitHub 服务条款查看和 Fork 仓库。第三方组件按各自许可提供，详见 [第三方声明](THIRD-PARTY.txt)。
+本项目使用自定义的[个人及组织内部使用许可](LICENSE)。允许按 GitHub 服务条款查看和 Fork 仓库。第三方组件按各自许可提供，详见 [第三方声明](THIRD-PARTY.txt)。
