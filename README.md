@@ -1,43 +1,79 @@
-# NetDesk 网络运维工具箱
+# <img src="web/logo.svg" width="32" height="32" alt=""> NetDesk 网络运维工具箱
 
-用一张拓扑图记录家庭网络，在同一个桌面应用中检查连通性、测量网速、分析抓包。支持 Apple 芯片 Mac 和 Windows x64。
+**Windows 和 macOS 上的网络巡检、故障排查与拓扑绘制工具。** 用一份设备清单持续检查主机和服务，在工作台点开异常目标，再用抓包问诊核对连接卡在哪一步。台账、历史和拓扑保存在本机，离线问诊无需配置模型。
 
-> **源码公开，个人非商业自用及组织内部自用免费。** 企业、政府机关、学校等组织可在内部部署、修改和使用，包括员工为本单位开展日常网络运维。禁止收费运维、商业项目、销售或其他商业化行为，修改版同样适用。 详见 [个人及组织内部使用许可](LICENSE)。
->
-> **Free for personal non-commercial use and internal use by companies, government agencies, schools and other organizations.** Paid maintenance for others, commercial projects, resale and other commercialization are prohibited, including for modified versions.
+**下载 1.10.1 试用版**　[Windows x64](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/NetDesk-1.10.1-Windows-x64.zip)　·　[macOS Apple 芯片](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/NetDesk-1.10.1-macOS-arm64.zip)　·　[全部文件与发布说明](https://github.com/llenvleft/NetDesk/releases/tag/v1.10.1)
 
-[下载试用版](https://github.com/llenvleft/NetDesk/releases/tag/v1.10.1) · [使用说明](使用说明.md) · [从源码构建](BUILD.md) · [模型与诊断 API](模型与诊断API.md) · [验证记录](验证记录.md)
+[界面图集](docs/gallery.md) · [使用说明](使用说明.md) · [模型与诊断 API](模型与诊断API.md) · [从源码构建](BUILD.md) · [验证记录](验证记录.md) · [使用许可](LICENSE)
 
-![NetDesk 拓扑编辑器中的自定义多边形和椭圆分区](示例/区域形状.png)
+![NetDesk 工作台，48 个监测目标、16 条服务记录，批量 Ping、端口测试、链路监控与 Syslog 同时运行](docs/images/home.png)
 
-## 下载 1.10.1
+*界面截图来自 macOS 版。设备、任务和测速数值为演示数据，问诊结果来自随附的合成 PCAP。*
 
-| 平台 | 下载 | 使用前须知 |
+## 下载与运行
+
+| 平台 | 启动方式 | 验证与依赖 |
 | --- | --- | --- |
-| Windows x64 | [Windows 压缩包](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/NetDesk-1.10.1-Windows-x64.zip) | 解压后运行 `NetDesk.exe`。需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)，实时抓包另需 [Npcap](https://npcap.com/)。程序未签名，尚未在 Windows 实机验证。 |
-| macOS arm64 | [Mac 压缩包](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/NetDesk-1.10.1-macOS-arm64.zip) | 解压后打开 `NetDesk.app`。面向 macOS 12.3 及以上，已在 Apple 芯片 Mac 上验证，临时签名，未经 Apple 公证。 |
-| 源码 | [含许可和示例的源码包](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/NetDesk-1.10.1-source.zip) | 使用 Go 构建，前端资源嵌入程序。 |
+| Windows x64 | 解压后运行 `NetDesk.exe` | **已在 Windows 实机验证可运行**。需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)，实时抓包另需 [Npcap](https://npcap.com/#download)。EXE 未签名。 |
+| macOS 12.3+ · arm64 | 解压后打开 `NetDesk.app` | 已在 Apple 芯片 Mac 上验证。使用临时签名，未经 Apple 公证。实时抓包需要 BPF 读取权限。 |
 
-升级前请从菜单栏或托盘退出旧版。可用 [SHA-256 清单](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/SHA256SUMS.txt) 校验下载文件。
+Windows 实测反馈未注明系统版本和测试项目，具体兼容性见[验证记录](验证记录.md#windows-兼容性)。两个平台都可以直接导入示例 PCAP，无需抓包驱动。
 
-## 先用示例试一遍
+升级前请从系统托盘或菜单栏退出旧版。下载后可用 [SHA-256 清单](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/SHA256SUMS.txt) 校验文件。自行编译可下载[含许可和示例的源码包](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/NetDesk-1.10.1-source.zip)。
 
-- **绘制拓扑**　在「网络拓扑 → 导入图纸」打开 [自定义形状拓扑.json](示例/自定义形状拓扑.json)。点击区域边框，再点「编辑顶点」修改分区。导出 JSON 可以继续编辑，导出 PNG 方便查看。
-- **分析抓包**　在「抓包分析」导入 [离线分析示例.pcap](示例/离线分析示例.pcap)，输入“DNS 查询为什么失败？”。示例使用合成报文，无需访问真实设备或连接在线模型。
-- **检查连通性**　参照 [Excel 清单](示例/设备清单.xlsx) 或 [文本清单](示例/设备清单.txt) 填写自己的设备地址。Ping 和端口测试支持单次运行及持续监测。
+## 从工作台找到异常设备
 
-## 其他功能
+导入 [Excel 模板](示例/设备清单.xlsx) 或 [TXT 模板](示例/设备清单.txt)，按分组、勾选项或全部记录启动测试。也可以直接输入一个 IPv4 地址或域名。单个任务和批量任务均支持单次测试、持续监测和暂停。关闭窗口后，监测可在托盘或菜单栏继续运行。
 
-| 工具 | 用途 |
+| 批量 Ping | TCP 与 UDP 端口测试 |
 | --- | --- |
-| 工作台与监测 | 查看任务、历史、网卡流量和链路状态 |
-| 地址规划 | 计算子网、反掩码、IPv4 与 IPv6 路由汇总，按地址需求划分 VLAN |
-| 测速与诊断 | 测试公网与内网速度，查询 DNS、本机网卡和 Wi-Fi 信息 |
-| 图标与链路 | 从图片或 PowerPoint 提取图标，标注接口、IP、用途和带宽 |
-| 本地服务 | 在隔离的实验环境中临时启动 HTTP、FTP、TFTP、Syslog、DHCP 和 RADIUS |
+| [![仅看异常，查看会议室 AP 的超时次数和丢包率](docs/images/ping.png)](docs/images/ping.png) | [![同一份清单检查 DNS 响应与应用网关 TCP 连接](docs/images/ports.png)](docs/images/ports.png) |
+| 勾选「仅看异常」，对比平均延迟、丢包率和连续失败次数。 | 同时检查 TCP 和 UDP，核对域名本轮解析到的 IPv4。UDP 无响应时还需结合服务行为判断。 |
 
-## 数据和使用边界
+点击工作台的「异常 / 未响应」可[查看跨任务的异常列表](docs/gallery.md#工作台与异常列表)，再点击目标返回对应测试。历史记录支持按时间回查，测试结果可导出 Excel。
 
-仅在有权管理或获得明确授权的网络中使用。抓包问诊默认离线。选用外部模型前请检查请求预览，避免在问题中写入敏感信息。仅在没有其他 DHCP 服务的隔离实验网中启用 DHCP。
+## 用示例抓包排查一次连接超时
 
-本项目使用自定义的[个人及组织内部使用许可](LICENSE)。允许按 GitHub 服务条款查看和 Fork 仓库。第三方组件按各自许可提供，详见 [第三方声明](THIRD-PARTY.txt)。
+1. 打开「抓包分析 → 导入 PCAP」，选择[间歇性建连失败示例.pcap](示例/间歇性建连失败示例.pcap)。
+2. 保持「离线分析」，输入 **TCP 8443 端口偶尔连不上，哪些连接没有完成握手？**
+3. 展开未完成握手的列表，核对首包 `#3` 和 `#6`。4 次建连中有 2 次完成握手，另 2 次在抓包点未见匹配应答。仅凭这一处抓包无法推算线路丢包率。
+
+![离线问诊列出重复 SYN、未完成握手的连接、对应包号和下一步检查建议](docs/images/diagnosis.png)
+
+也可以导入 [DNS 故障示例](示例/离线分析示例.pcap)，询问“DNS 查询为什么失败？”。需要进一步解读时，可选择本机 Ollama 或兼容的本地、在线模型。通过[本机诊断 API](模型与诊断API.md) 还能提交 PCAP 并获取 JSON 报告。
+
+## 测量网速与规划地址
+
+| 公网测速与内网互测 | 子网计算与 VLAN 规划 |
+| --- | --- |
+| [![智能选点测速的上传下载曲线、延迟、抖动与示例公网 IP](docs/images/speed.png)](docs/images/speed.png) | [![办公、生产、访客、管理四个区域的 VLAN 分配表](docs/images/vlan.png)](docs/images/vlan.png) |
+| 智能选点、手选或自定义节点，查看上下行曲线、延迟、抖动和出口 IP。两台电脑可用配对码互测。 | 填写母网段和各区设备数，预留网关后生成地址分配表。支持 IPv4 / IPv6 路由汇总与 IPv4 反掩码计算。 |
+
+## 画出设备、接口和网络分区
+
+在「网络拓扑 → 导入图纸」中打开[自定义形状拓扑](示例/自定义形状拓扑.json)。点击区域边框即可调整名称、颜色和顶点。点击链路可分别标注两端的接口、IP 和备注，中间显示用途或带宽。导出 PNG 方便查看，导出 JSON 可以继续编辑。
+
+![自定义多边形框选核心服务区，椭圆标记办公区，链路显示接口与带宽](示例/区域形状.png)
+
+内置防火墙、网闸、堡垒机、WAF 等设备图标。可以导入图片，也可从 PPT / PPTX 中提取支持的图标。[查看图标库与链路编辑示例](docs/gallery.md#拓扑图与接口标注)
+
+## 更多运维工具
+
+| 场景 | 工具 |
+| --- | --- |
+| 网络巡检 | 本机网卡与地址分类、Wi-Fi 信道分析、网卡流量、链路时延与中断恢复、IP 冲突检测 |
+| 访问排障 | 路由追踪、多 DNS 对比、网站响应、HTTPS 证书检查、ARP 表、网络连接 |
+| 临时服务 | HTTP、FTP、TFTP 目录共享，Syslog 日志接收，DHCP 与 RADIUS 实验服务，按客户端 IP 限制访问 |
+| 系统维护 | Linux 命令速查、本机防火墙规则管理、历史数据分级保留和清理 |
+
+[浏览诊断工具界面](docs/gallery.md#诊断工具) · [查看测速节点接入说明](网站测速节点接入说明.md) · [查看全部操作说明](使用说明.md)
+
+仅在有权管理或明确获授权的网络中使用。使用在线模型前请核对请求预览，避免发送敏感内容。仅在没有其他 DHCP 服务的隔离实验网中启用 DHCP。
+
+## 使用许可
+
+**源码公开，个人非商业自用及组织内部自用免费。** 企业、政府机关、学校等组织可以内部部署、修改和使用，包括员工为本单位开展日常网络运维。禁止收费运维、商业项目、销售、转售及其他商业化行为，修改版同样适用。
+
+**Free for personal non-commercial use and internal use by companies, government agencies, schools and other organizations.** Paid maintenance for others, commercial projects, resale and other commercialization are prohibited, including for modified versions.
+
+允许按 GitHub 服务条款查看和 Fork 仓库。完整条款见[个人及组织内部使用许可 1.1](LICENSE)和[第三方声明](THIRD-PARTY.txt)。
