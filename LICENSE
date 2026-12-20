@@ -1,0 +1,56 @@
+NetDesk 个人非商业使用许可协议
+版本 1.0  ·  2026 年 12 月 20 日
+
+本许可适用于 NetDesk 权利人在本仓库及其发布包中提供的原创代码、
+可执行程序、文档、图标和示例（统称“本软件”），包括 NetDesk 1.10.1。
+本软件公开源代码，仅授予下列个人非商业使用权。权利人保留其余权利。
+
+一、个人可以做什么
+
+自然人可以免费查看、下载、备份、编译、安装、运行和私下修改本软件，
+仅供本人学习、研究、测试或管理本人及家庭的非经营性网络。
+该许可为非独占、不可转让、不可再许可的许可。
+使用者应在副本及修改版本中保留本许可、版权声明和第三方许可声明。
+
+二、哪些使用需要另行许可
+
+未经权利人事先书面许可，使用者不得从事下列行为。
+
+1. 将本软件或其修改版本用于商业、经营、职业或履行工作职责的活动，
+   包括销售、出租、收费运维、咨询、培训、代维、托管、提供在线服务，
+   或将本软件或其代码整合到商业产品或服务中。
+2. 以企业、政府机关、学校、社会团体、非营利机构或其他组织的名义使用，
+   或为这些组织、雇主、客户使用本软件，包括内部部署和无偿使用。
+3. 在第三条规定的范围以外，向他人分发、转售、再许可、公开发布或提供
+   本软件或其修改版本。欢迎分享原仓库和官方发布页的链接。
+
+三、平台、第三方和法定权利
+
+本许可不限制 GitHub 服务条款就公开仓库明确授予用户的权利，
+包括按其条款在 GitHub 上查看和复刻（Fork）仓库。
+这些平台权限本身不授予商业使用权。
+
+第三方代码、依赖、图标和数据仍按各自的许可提供。本许可不缩减相应
+第三方许可授予的权利。相关声明和来源见 THIRD-PARTY.txt 及各组件声明。
+本许可也不限制适用法律规定不得排除或限制的权利。
+
+四、使用责任
+
+仅可在本人有权管理或已获明确授权的网络和设备上使用本软件。
+请在操作前备份配置并核对数据外发范围。本软件按现状提供。
+在适用法律允许的范围内，权利人不提供明示或默示担保，也不对因使用或
+无法使用本软件产生的损失承担责任。违反本许可时，本许可授予的权利终止。
+
+NetDesk Personal Non-Commercial Use License
+English summary • The Chinese terms above govern.
+
+The original NetDesk code, binaries, artwork, documentation and examples
+are available for personal, non-commercial use by individuals only.
+You may inspect, download, back up, build, run and privately modify them
+for your own learning, testing and non-business home use. Keep the license
+and notices in all copies. Commercial, professional, organizational,
+employer and client use, even unpaid, requires prior written permission.
+Redistribution and sublicensing also require prior written permission,
+subject to GitHub's platform rights, including forking under its terms.
+Third-party licenses and non-waivable statutory rights are unaffected.
+Provided as is, without warranty to the extent permitted by law.
