@@ -17,3 +17,14 @@ dist/
 *.zip
 !示例/离线分析示例.pcap
 !示例/间歇性建连失败示例.pcap
+
+# 本地开发和验证文件
+验证记录*.md
+测试记录*.md
+*_test.go
+*_test.mjs
+*.test
+*.prof
+coverage.*
+__pycache__/
+*.pyc

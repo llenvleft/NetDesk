@@ -1,4 +1,4 @@
-# NetDesk 1.6 模型与诊断 API
+# NetDesk 模型与诊断 API
 
 **给抓包问诊接模型**，进入「抓包分析 → 抓包问诊 → API 设置 → 模型服务」。**让其他程序提交 PCAP 并拿到 JSON**，进入同一窗口的「本机诊断 API」。两项设置独立，使用不同凭据。
 
@@ -49,10 +49,10 @@
 
 ### 运行示例
 
-解压后在含 `diagnose.py` 的目录执行下列命令。示例端口 49152 需换成界面所示端口。运行后按提示粘贴本机诊断令牌。脚本使用 Python 3 标准库，只向本机提交文件。Windows 可将 `python3` 换成 `py -3`。
+在包含 `src/` 和 `示例/` 的项目根目录执行下列命令。示例端口 49152 需换成界面所示端口。运行后按提示粘贴本机诊断令牌。脚本使用 Python 3 标准库，只向本机提交文件。Windows 可将 `python3` 换成 `py -3`。
 
 ```sh
-python3 diagnose.py 49152 "示例/离线分析示例.pcap" "DNS 解析有问题吗？"
+python3 src/diagnose.py 49152 "示例/离线分析示例.pcap" "DNS 解析有问题吗？"
 ```
 
 该示例预期返回 Total 为 7、Matched 为 1，Findings 含 NXDOMAIN。

@@ -1,10 +1,10 @@
-# <img src="web/logo.svg" width="32" height="32" alt=""> NetDesk 网络运维工具箱
+# <img src="src/web/logo.svg" width="32" height="32" alt=""> NetDesk 网络运维工具箱
 
 **Windows 和 macOS 上的网络巡检、故障排查与拓扑绘制工具。** 用一份设备清单持续检查主机和服务，在工作台点开异常目标，再用抓包问诊核对连接卡在哪一步。台账、历史和拓扑保存在本机，离线问诊无需配置模型。
 
 **下载 1.10.1 试用版**　[Windows x64](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/NetDesk-1.10.1-Windows-x64.zip)　·　[macOS Apple 芯片](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/NetDesk-1.10.1-macOS-arm64.zip)　·　[全部文件与发布说明](https://github.com/llenvleft/NetDesk/releases/tag/v1.10.1)
 
-[界面图集](docs/gallery.md) · [使用说明](使用说明.md) · [模型与诊断 API](模型与诊断API.md) · [从源码构建](BUILD.md) · [验证记录](验证记录.md) · [使用许可](LICENSE)
+[界面图集](docs/gallery.md) · [使用说明](docs/使用说明.md) · [模型与诊断 API](docs/模型与诊断API.md) · [从源码构建](docs/BUILD.md) · [浏览源码](src/) · [使用许可](LICENSE)
 
 ![NetDesk 工作台，48 个监测目标、16 条服务记录，批量 Ping、端口测试、链路监控与 Syslog 同时运行](docs/images/home.png)
 
@@ -17,7 +17,7 @@
 | Windows x64 | 解压后运行 `NetDesk.exe` | **已在 Windows 实机验证可运行**。需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)，实时抓包另需 [Npcap](https://npcap.com/#download)。EXE 未签名。 |
 | macOS 12.3+ · arm64 | 解压后打开 `NetDesk.app` | 已在 Apple 芯片 Mac 上验证。使用临时签名，未经 Apple 公证。实时抓包需要 BPF 读取权限。 |
 
-Windows 实测反馈未注明系统版本和测试项目，具体兼容性见[验证记录](验证记录.md#windows-兼容性)。两个平台都可以直接导入示例 PCAP，无需抓包驱动。
+Windows 实测反馈未注明系统版本和测试项目，请按实际部署环境核对兼容性。两个平台都可以直接导入示例 PCAP，无需抓包驱动。
 
 升级前请从系统托盘或菜单栏退出旧版。下载后可用 [SHA-256 清单](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/SHA256SUMS.txt) 校验文件。自行编译可下载[含许可和示例的源码包](https://github.com/llenvleft/NetDesk/releases/download/v1.10.1/NetDesk-1.10.1-source.zip)。
 
@@ -40,7 +40,7 @@ Windows 实测反馈未注明系统版本和测试项目，具体兼容性见[�
 
 ![离线问诊列出重复 SYN、未完成握手的连接、对应包号和下一步检查建议](docs/images/diagnosis.png)
 
-也可以导入 [DNS 故障示例](示例/离线分析示例.pcap)，询问“DNS 查询为什么失败？”。需要进一步解读时，可选择本机 Ollama 或兼容的本地、在线模型。通过[本机诊断 API](模型与诊断API.md) 还能提交 PCAP 并获取 JSON 报告。
+也可以导入 [DNS 故障示例](示例/离线分析示例.pcap)，询问“DNS 查询为什么失败？”。需要进一步解读时，可选择本机 Ollama 或兼容的本地、在线模型。通过[本机诊断 API](docs/模型与诊断API.md) 还能提交 PCAP 并获取 JSON 报告。
 
 ## 测量网速与规划地址
 
@@ -53,7 +53,7 @@ Windows 实测反馈未注明系统版本和测试项目，具体兼容性见[�
 
 在「网络拓扑 → 导入图纸」中打开[自定义形状拓扑](示例/自定义形状拓扑.json)。点击区域边框即可调整名称、颜色和顶点。点击链路可分别标注两端的接口、IP 和备注，中间显示用途或带宽。导出 PNG 方便查看，导出 JSON 可以继续编辑。
 
-![自定义多边形框选核心服务区，椭圆标记办公区，链路显示接口与带宽](示例/区域形状.png)
+![自定义多边形框选核心服务区，椭圆标记办公区，链路显示接口与带宽](docs/images/topology.png)
 
 内置防火墙、网闸、堡垒机、WAF 等设备图标。可以导入图片，也可从 PPT / PPTX 中提取支持的图标。[查看图标库与链路编辑示例](docs/gallery.md#拓扑图与接口标注)
 
@@ -66,7 +66,7 @@ Windows 实测反馈未注明系统版本和测试项目，具体兼容性见[�
 | 临时服务 | HTTP、FTP、TFTP 目录共享，Syslog 日志接收，DHCP 与 RADIUS 实验服务，按客户端 IP 限制访问 |
 | 系统维护 | Linux 命令速查、本机防火墙规则管理、历史数据分级保留和清理 |
 
-[浏览诊断工具界面](docs/gallery.md#诊断工具) · [查看测速节点接入说明](网站测速节点接入说明.md) · [查看全部操作说明](使用说明.md)
+[浏览诊断工具界面](docs/gallery.md#诊断工具) · [导入模板与示例](示例/) · [查看全部操作说明](docs/使用说明.md)
 
 仅在有权管理或明确获授权的网络中使用。使用在线模型前请核对请求预览，避免发送敏感内容。仅在没有其他 DHCP 服务的隔离实验网中启用 DHCP。
 
