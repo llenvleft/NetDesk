@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 func (q remoteRequest) desktopSize() (int, int) {
@@ -33,9 +34,37 @@ func (q remoteRequest) rdpFile() string {
 	if w != 0 {
 		size = fmt.Sprintf("screen mode id:i:1\r\ndesktopwidth:i:%d\r\ndesktopheight:i:%d", w, h)
 	}
+	clipboard := "redirectclipboard:i:0"
+	if q.Clipboard {
+		clipboard = "redirectclipboard:i:1"
+	}
 	return strings.Join([]string{"full address:s:" + q.address(), size,
 		"prompt for credentials:i:1", "authentication level:i:2", "enablecredsspsupport:i:1",
-		"redirectclipboard:i:0", "redirectprinters:i:0", "redirectcomports:i:0", "drivestoredirect:s:", ""}, "\r\n")
+		clipboard, "redirectprinters:i:0", "redirectcomports:i:0", "drivestoredirect:s:", ""}, "\r\n")
+}
+
+// Both native clients must honor the per-session clipboard choice.
+// No credentials are written to disk. A unique file avoids collisions
+// when multiple sessions start in quick succession.
+func launchRDP(q remoteRequest, start func(string) error) error {
+	data := q.rdpFile()
+	f, err := os.CreateTemp("", "NetDesk-*.rdp")
+	if err != nil {
+		return err
+	}
+	path := f.Name()
+	_, writeErr := f.WriteString(data)
+	closeErr := f.Close()
+	if writeErr != nil || closeErr != nil {
+		os.Remove(path)
+		return fmt.Errorf("无法生成临时 RDP 配置")
+	}
+	if err = start(path); err != nil {
+		os.Remove(path)
+		return err
+	}
+	time.AfterFunc(90*time.Second, func() { os.Remove(path) })
+	return nil
 }
 
 func exportDesktop(q remoteRequest) string {

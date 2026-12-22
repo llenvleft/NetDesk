@@ -15,6 +15,7 @@ import (
 // Persist only connection parameters. Never marshal remoteRequest, which
 // also carries authentication material, terminal input and session tokens.
 type terminalProfile struct {
+	Clipboard             bool `json:",omitempty"`
 	ID, Name, Group, Kind string
 	Host                  string `json:",omitempty"`
 	Port                  int    `json:",omitempty"`
@@ -48,6 +49,9 @@ func validLabel(name string, max int) bool {
 }
 
 func (p terminalProfile) validate() {
+	if p.Clipboard && p.Kind != "rdp" {
+		panic("仅 RDP 支持配置剪贴板重定向")
+	}
 	if !validLabel(p.Name, 256) {
 		panic("终端名称不能为空，最多 256 个字符")
 	}

@@ -721,3 +721,32 @@ main:has(#content > .rc) {
   padding: 5px 9px;
   min-height: 30px;
 }
+
+.rc-clipboard {
+  display: inline-flex;
+  gap: 4px;
+}
+.rc-tools button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.rc-share {
+  font-size: 13px;
+  cursor: pointer;
+}
+.rc-share small {
+  display: block;
+  margin: 4px 0 0 24px;
+}
+.rc-rename {
+  width: min(420px, 92vw);
+  padding: 22px;
+}
+@container (max-width: 730px) {
+  .rc-tools .rc-target {
+    flex-basis: 46%;
+  }
+  .rc-tools label {
+    flex: 1;
+  }
+}

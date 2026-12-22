@@ -42,6 +42,7 @@ type consoleSession struct {
 	attached                        bool
 }
 type remoteRequest struct {
+	Clipboard                                                  bool
 	Op, Kind, ID, Host, User, Auth, Password, Key, Fingerprint string
 	Port, Rows, Cols                                           int
 	Device, Parity                                             string

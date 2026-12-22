@@ -2,7 +2,7 @@
 
 **Windows 和 macOS 上的网络巡检、故障排查与拓扑绘制工具。** 用一份设备清单持续检查主机和服务，在工作台点开异常目标，再用抓包问诊核对连接卡在哪一步。台账、历史和拓扑保存在本机，离线问诊无需配置模型。
 
-**1.10.2 远程连接与终端库**　从设备台账批量导入 SSH、串口 Console、Telnet 和远程桌面配置，按地区、机房或用途建立多级分组。每个终端可独立命名，SSH、串口和 Telnet 可在连接中切换编码。按需为每个终端保存账号和加密密码。[使用说明](docs/使用说明.md#远程连接) · [查看界面](docs/gallery.md#远程连接)
+**1.10.2 远程连接与终端库**　从设备台账批量导入 SSH、串口 Console、Telnet 和远程桌面配置，按地区、机房或用途建立多级分组。每个终端可独立命名，SSH、串口和 Telnet 可在连接中切换编码。双击标签可改名，点击「保存终端」可保留设置、账号和加密密码。终端支持选区复制和多行粘贴确认，RDP 可按主机开启剪贴板共享。[使用说明](docs/使用说明.md#远程连接) · [查看界面](docs/gallery.md#远程连接)
 
 **1.10.2 动态节点更新**　在「网速测试 → 更换测速节点」中手动同步 NetDesk 和 LibreSpeed 目录，也可开启每日自动更新。[操作说明](docs/使用说明.md#动态更新测速节点) · [界面预览](docs/images/node-update.png)
 
@@ -23,7 +23,7 @@
 
 Windows 实测反馈来自旧版，1.10.2 的远程连接功能尚未在 Windows 实机验证，请按实际部署环境核对兼容性。两个平台都可以直接导入示例 PCAP，无需抓包驱动。
 
-升级前请从系统托盘或菜单栏退出旧版。下载后可用 [SHA-256 清单](https://github.com/llenvleft/NetDesk/releases/download/v1.10.2/SHA256SUMS.txt) 校验文件。自行编译可下载[含许可和示例的源码包](https://github.com/llenvleft/NetDesk/releases/download/v1.10.2/NetDesk-1.10.2-source.zip)。
+升级前请从系统托盘或菜单栏退出旧版。本次重新发布了 1.10.2，已下载同版本的用户请重新下载。可用 [SHA-256 清单](https://github.com/llenvleft/NetDesk/releases/download/v1.10.2/SHA256SUMS.txt) 校验文件。自行编译可下载[含许可和示例的源码包](https://github.com/llenvleft/NetDesk/releases/download/v1.10.2/NetDesk-1.10.2-source.zip)。
 
 ## 从工作台找到异常设备
 

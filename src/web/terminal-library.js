@@ -302,7 +302,7 @@ export function terminalLibrary(root, info, { open, active, updated }) {
       sameDestination(old, config) &&
       fields.Account.value.trim() === (old.User || "");
     const initial =
-      old?.Name || item?.name || config.Host || config.Device || "";
+      item?.name || old?.Name || config.Host || config.Device || "";
     const f = editor(
       record ? "编辑终端" : "保存终端",
       `<div class="rb-endpoint">${labels[config.Kind]} · ${esc(config.Host || config.Kind === "serial" ? target(config) : "尚未填写主机地址")}</div>` +
@@ -366,6 +366,8 @@ export function terminalLibrary(root, info, { open, active, updated }) {
         );
         if (item) {
           item.profileID = profile.ID;
+          item.alias = "";
+          item.panel.rename?.(profile.Name);
           if (config.Kind === "ssh" && !item.panel.busy()) {
             const user = item.box.querySelector("[name=User]");
             if (secret || user.value.trim() !== profile.User)

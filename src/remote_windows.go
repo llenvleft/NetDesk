@@ -35,16 +35,12 @@ func launchDesktop(q remoteRequest) error {
 	if err != nil {
 		return err
 	}
-	args := []string{"/v:" + q.address(), "/prompt"}
-	if w, h := q.desktopSize(); w == 0 {
-		args = append(args, "/f")
-	} else {
-		args = append(args, "/w:"+strconv.Itoa(w), "/h:"+strconv.Itoa(h))
-	}
-	cmd := exec.Command(filepath.Join(dir, "mstsc.exe"), args...)
-	if err = cmd.Start(); err != nil {
-		return fmt.Errorf("无法启动系统远程桌面，请检查 mstsc.exe 是否可用")
-	}
-	go cmd.Wait()
-	return nil
+	return launchRDP(q, func(path string) error {
+		cmd := exec.Command(filepath.Join(dir, "mstsc.exe"), path, "/prompt")
+		if err := cmd.Start(); err != nil {
+			return fmt.Errorf("无法启动系统远程桌面，请检查 mstsc.exe 是否可用")
+		}
+		go cmd.Wait()
+		return nil
+	})
 }

@@ -1,3 +1,4 @@
+import { terminalClipboard } from "./terminal-clipboard.js";
 import { terminalLibrary, sameDestination } from "./terminal-library.js";
 import { api, field, opt, busy, toast } from "./lib.js";
 import { icon as I } from "./icons.js";
@@ -130,7 +131,8 @@ function createWorkspace(info) {
         names[group.key] + " " + item.num + (address ? " · " + address : "");
       item.select.querySelector("span").textContent = label;
       item.select.title =
-        item.name && address ? label + " · " + address : label;
+        (item.name && address ? label + " · " + address : label) +
+        " · 双击重命名";
       item.close.setAttribute("aria-label", "关闭 " + label);
       item.chip.classList.toggle("connected", !!item.connected);
       item.select.setAttribute("aria-pressed", String(item === group.active));
@@ -165,6 +167,34 @@ function createWorkspace(info) {
     library?.mark();
   }
 
+  function renameTab(group, item) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "rc-rename";
+    dialog.innerHTML = `<form class="stack" method="dialog">
+      <h3>重命名会话</h3>
+      <label class="field">会话名称<input name="Alias" placeholder="留空恢复默认名称" maxlength="128" autocomplete="off" autofocus></label>
+      <small>仅修改当前标签和工作台任务。要长期保留，请再点击「保存终端」。</small>
+      <div class="row"><span class="grow"></span><button type="button">取消</button><button class="primary">确定</button></div></form>`;
+    const input = dialog.querySelector("input");
+    input.value = item.name;
+    dialog.querySelector('button[type="button"]').onclick = () =>
+      dialog.close();
+    dialog.querySelector("form").onsubmit = (e) => {
+      e.preventDefault();
+      item.alias = input.value.trim();
+      item.panel.rename?.(item.name);
+      refresh(group);
+      dialog.close();
+    };
+    dialog.onclose = () => {
+      dialog.remove();
+      item.panel.show();
+    };
+    root.append(dialog);
+    dialog.showModal();
+    input.select();
+  }
+
   function create(group, profile) {
     const box = document.createElement("div");
     box.className = "stack";
@@ -181,7 +211,11 @@ function createWorkspace(info) {
       chip,
       num: ++group.count,
       profileID: profile?.ID,
-      name: profile?.Name || "",
+      profileName: profile?.Name || "",
+      alias: "",
+      get name() {
+        return this.alias || this.profileName;
+      },
       select: chip.querySelector(".rc-select"),
       close: chip.querySelector(".rc-close"),
     };
@@ -200,7 +234,13 @@ function createWorkspace(info) {
       if (["Host", "Device"].includes(e.target.name)) refresh(group);
     });
     item.select.onclick = () => select(group, item);
-    item.select.ondblclick = () => root.querySelector(".rc-save").click();
+    item.select.ondblclick = () => renameTab(group, item);
+    item.select.onkeydown = (e) => {
+      if (e.key === "F2") {
+        e.preventDefault();
+        renameTab(group, item);
+      }
+    };
     item.close.onclick = () => {
       if (item.panel.busy?.() && !confirm("关闭此标签并断开当前会话？")) return;
       const index = group.items.indexOf(item);
@@ -257,8 +297,8 @@ function createWorkspace(info) {
             item.profileID = "";
             continue;
           }
-          if (item.name === profile.Name) continue;
-          item.name = profile.Name;
+          if (item.profileName === profile.Name) continue;
+          item.profileName = profile.Name;
           item.panel.rename?.(item.name);
         }
         refresh(g);
@@ -341,6 +381,8 @@ function terminalPanel(box, kind, changed, item, profile) {
       ${I("terminal", 18)}<b>${name}</b><span class="rc-state">未连接</span>
       <span class="grow rc-target"></span>
       <label>编码 <select class="rc-code" aria-label="终端编码"></select></label>
+      <span class="rc-clipboard"><button class="rc-copy" title="复制选区 · ⌘C 或 Ctrl+Shift+C" disabled>复制</button>
+      <button class="rc-paste" title="粘贴纯文本 · ⌘V 或 Ctrl+Shift+V" disabled>粘贴</button></span>
       <button class="rc-clear" title="清除终端内容">清屏</button>
       <button class="rc-expand" title="切换专注模式">放大</button>
     </div>
@@ -353,7 +395,7 @@ function terminalPanel(box, kind, changed, item, profile) {
       </div>
     </div>
     <div class="rc-status"><span>${ssh ? "SSH 2" : serial ? "Serial" : "Telnet"} · xterm</span><span class="rc-dims"></span>
-    <span class="grow"></span>切换页面后保持连接，使用完毕请断开</div>
+    <span class="grow"></span>选中文字后复制 · 无选区时 Ctrl+C 发送中断</div>
   </div>`;
   const form = get("form"),
     f = form.elements,
@@ -533,6 +575,7 @@ function terminalPanel(box, kind, changed, item, profile) {
   function setState(tag, target = "") {
     credentials();
     status.textContent = tag;
+    get(".rc-paste").disabled = !session?.id;
     status.classList.toggle("active", !!session?.id);
     changed(session, target);
     get(".rc-target").textContent = target;
@@ -567,13 +610,17 @@ function terminalPanel(box, kind, changed, item, profile) {
     fit = new window.FitAddon.FitAddon();
     term.loadAddon(fit);
     term.open(screen);
+    terminalClipboard(box, term, () => session);
     term.parser.registerOscHandler(52, () => true);
     term.onData((text) => {
       const s = session;
       if (!s?.id) return;
       if (!ssh) {
-        if (text === "\r")
-          text = { CR: "\r", LF: "\n", CRLF: "\r\n" }[f.EOL.value];
+        if (text.includes("\r"))
+          text = text.replace(
+            /\r\n?/g,
+            { CR: "\r", LF: "\n", CRLF: "\r\n" }[f.EOL.value],
+          );
         if (f.Echo.checked) term.write(text);
       }
       const Charset = charset();
@@ -707,6 +754,7 @@ function terminalPanel(box, kind, changed, item, profile) {
       return;
     }
     s.id = result.ID;
+    s.target = result.Target;
     s.focus = result.Focus;
     if (q.Label !== item.name)
       request({ Op: "label", ID: s.id, Label: item.name }).catch(() => {});
@@ -842,6 +890,8 @@ function desktopPanel(box, info, profile) {
       <div class="rc-host">${address(3389)}</div>
       ${loginBar(true)}
       ${field("显示方式", select("Display", [["full", "全屏"], "1280x720", "1600x900", "1920x1080"]))}
+      <label class="rc-share"><input type="checkbox" name="Clipboard"> 共享剪贴板
+      <small>仅对可信主机开启。远端可能读取本机复制的内容。</small></label>
       <div class="row"><button type="submit" class="primary">${I("monitor")} 打开远程桌面</button><button type="button" class="rc-export">${I("download")} 导出 RDP 文件</button></div>
       <div class="rc-message" role="status"></div>
     </form>
@@ -859,7 +909,11 @@ function desktopPanel(box, info, profile) {
   function mode() {
     const rdp = f.Kind.value === "rdp";
     f.Port.value = rdp ? 3389 : 5900;
-    f.Display.parentElement.hidden = download.hidden = !rdp;
+    f.Display.parentElement.hidden =
+      f.Clipboard.parentElement.hidden =
+      download.hidden =
+        !rdp;
+    f.Clipboard.checked = false;
     if (store) store.hidden = !rdp;
     box.querySelector("section h3").textContent = rdp
       ? mac
@@ -880,6 +934,7 @@ function desktopPanel(box, info, profile) {
     f.Host.value = profile.Host;
     f.Port.value = profile.Port;
     f.Display.value = profile.Display;
+    f.Clipboard.checked = profile.Kind === "rdp" && !!profile.Clipboard;
   }
   const credentials = savedLogin(
     box,
@@ -896,7 +951,10 @@ function desktopPanel(box, info, profile) {
       msg.textContent = "已复制。请在 20 秒内粘贴到确认过的客户端。";
     },
   );
-  form.addEventListener("input", () => credentials());
+  form.addEventListener("input", (e) => {
+    if (["Host", "Port"].includes(e.target.name)) f.Clipboard.checked = false;
+    credentials();
+  });
   f.Kind.onchange = () => {
     mode();
     credentials();
@@ -912,6 +970,7 @@ function desktopPanel(box, info, profile) {
         Port: +f.Port.value,
         Kind: f.Kind.value,
         Display: f.Display.value,
+        Clipboard: f.Kind.value === "rdp" && f.Clipboard.checked,
       });
       msg.textContent =
         op === "export"
@@ -938,6 +997,7 @@ function desktopPanel(box, info, profile) {
         Host: f.Host.value.trim(),
         Port: +f.Port.value,
         Display: f.Display.value,
+        Clipboard: f.Kind.value === "rdp" && f.Clipboard.checked,
       };
     },
   };
