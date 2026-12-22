@@ -17,6 +17,15 @@ const chooser = `<dialog id="choose" aria-labelledby="chooseTitle">
 <div class="row"><h2 class="grow" id="chooseTitle">更换测速节点</h2><button id="dismiss" class="text" aria-label="关闭">${I("circle-x", 22)}</button></div>
 <div class="row" id="nodeTabs"><button data-pane="list">公网节点</button><button data-pane="extra">更多地区 <span id="extraCount"></span></button><button data-pane="custom">自定义节点</button><button data-pane="pair">内网互测</button></div>
 <section class="stack" id="listPane">
+<div id="catalogBar">
+  <div class="row">
+    <div class="grow"><strong id="catalogCount"></strong><small id="catalogTime"></small></div>
+    <label title="打开公网节点列表时，每 24 小时最多自动检查一次"><input id="catalogDaily" type="checkbox"> 每日自动更新</label>
+    <button id="catalogReset" class="text" hidden>恢复内置</button>
+    <button id="catalogRefresh">${I("refresh-cw", 15)} 更新节点</button>
+  </div>
+  <small id="catalogStatus" role="status"></small>
+</div>
 <button id="smart">${I("radar", 23)}<span class="grow">智能选择<small>优先同运营商与低延迟节点，检测下载和上传后再选择</small></span><span id="smartState"></span></button>
 <div class="row" id="filters"><input class="grow" id="query" type="search" placeholder="搜索省市、节点名或地址" aria-label="搜索节点"><select id="operator" aria-label="运营商"></select><label id="onlyGood"><input type="checkbox" id="passed"> 仅看通过</label><button id="testDelay">${I("activity")} 检测可用性</button><button id="addNode" class="primary">${I("plus")} 添加节点</button></div>
 <div id="nodeRows"></div><small id="nodeNotice" role="status"></small>
@@ -57,7 +66,15 @@ export function setupPicker(el, apply) {
     probeTask = null;
     pending.clear();
   };
-  dlg.onclose = stopProbe;
+  let refreshTask;
+  const refresh = $("#catalogRefresh"),
+    daily = $("#catalogDaily"),
+    reset = $("#catalogReset"),
+    catalogStatus = $("#catalogStatus");
+  dlg.onclose = () => {
+    stopProbe();
+    refreshTask?.abort();
+  };
   for (const b of dlg.querySelectorAll("[data-campus]")) {
     b.onclick = () =>
       api("/speed-site", { ID: b.dataset.campus }, signal.signal).catch((e) => {
@@ -74,14 +91,105 @@ export function setupPicker(el, apply) {
         $("#pickerError").textContent = err.message;
     }
   };
-  const load = async (q) => {
-    const next = await api("/speed-nodes", q, signal.signal);
-    if (signal.signal.aborted) return;
+  function catalogInfo() {
+    daily.checked = state.Daily;
+    reset.hidden = !state.Updated;
+    const total = state.Nodes.filter((n) => !n.Custom).length;
+    $("#catalogCount").textContent =
+      (state.Updated ? "在线目录" : "内置目录") + " · " + total + " 个节点";
+    $("#catalogTime").textContent = state.Updated
+      ? "上次同步 " + new Date(state.Updated * 1000).toLocaleString("zh-CN", { hour12: false })
+      : "来源  NetDesk (GitHub) / LibreSpeed";
+    catalogStatus.classList.toggle("failed", !!state.Failed);
+    catalogStatus.textContent = state.Message || "";
+  }
+  const load = async (q, ctl = signal, sync = false) => {
+    const next = await api("/speed-nodes", q, ctl.signal);
+    if (signal.signal.aborted || ctl.signal.aborted) return;
+    const prev = state?.Nodes.find((n) => n.ID === state.Selected);
+    const selected = next.Nodes.find((n) => n.ID === next.Selected);
     state = next;
     $("#extraCount").textContent = state.Nodes.filter((n) => n.Extra).length;
+    catalogInfo();
+    if (sync && (paired || JSON.stringify(prev) === JSON.stringify(selected))) return;
     paired = false;
-    apply(state.Nodes.find((n) => n.ID === state.Selected) || { ID: "auto" });
+    apply(selected || { ID: "auto" });
   };
+  function lockCatalog(busy) {
+    for (const id of ["#nodeTabs", "#nodeRows", "#smart", "#filters"]) {
+      $(id).inert = busy;
+    }
+    daily.disabled = reset.disabled = busy || !!probeTask;
+    refresh.disabled = !!probeTask;
+    refresh.innerHTML = busy
+      ? I("square", 14) + " 取消更新"
+      : I("refresh-cw", 15) + " 更新节点";
+  }
+  async function updateCatalog(op) {
+    if (probeTask || refreshTask) return;
+    const ctl = (refreshTask = new AbortController());
+    const key = $("#query").value,
+      operator = $("#operator").value,
+      onlyPassed = $("#passed").checked,
+      previous = state.Nodes;
+    lockCatalog(true);
+    catalogStatus.classList.remove("failed");
+    catalogStatus.textContent = "正在同步 NetDesk 和 LibreSpeed 节点目录…";
+    try {
+      await load({ Op: op }, ctl, true);
+      if (ctl.signal.aborted || signal.signal.aborted) return;
+      if (state.Failed || !state.Message) return;
+      const current = new Map(state.Nodes.map((n) => [n.ID, n]));
+      for (const { ID: id, Base, Kind } of previous) {
+        const node = current.get(id);
+        if (!node || node.Base !== Base || node.Kind !== Kind) {
+          delays.delete(id);
+          checks.delete(id);
+        }
+      }
+      switchTo(pane);
+      $("#query").value = key;
+      $("#passed").checked = onlyPassed;
+      if ([...$("#operator").options].some((o) => o.value === operator))
+        $("#operator").value = operator;
+      draw();
+    } catch (err) {
+      catalogStatus.textContent = "";
+      throw err;
+    } finally {
+      if (refreshTask === ctl) {
+        refreshTask = null;
+        if (!signal.signal.aborted) {
+          if (ctl.signal.aborted) catalogStatus.textContent = "已取消更新";
+          lockCatalog(false);
+        }
+      }
+    }
+  }
+  refresh.onclick = action(() => {
+    if (refreshTask) refreshTask.abort();
+    else return updateCatalog("refresh");
+  });
+  reset.onclick = action(() => {
+    if (confirm("恢复内置目录并关闭每日自动更新？自定义节点将保留。"))
+      return updateCatalog("reset");
+  });
+  daily.onchange = action(async () => {
+    const enabled = daily.checked;
+    daily.disabled = true;
+    try {
+      await load({ Op: "schedule", Daily: enabled }, signal, true);
+    } finally {
+      daily.disabled = false;
+      daily.checked = state.Daily;
+    }
+    if (signal.signal.aborted) return;
+    if (enabled && state.Due && dlg.open && ["list", "extra"].includes(pane))
+      await updateCatalog("daily");
+    else catalogStatus.textContent = enabled
+      ? "打开「更换测速节点」时，每 24 小时最多自动检查一次。"
+      : "已关闭自动更新，当前目录仍可使用。";
+  });
   const show = async (q) => {
     await load(q);
     dlg.close();
@@ -110,6 +218,7 @@ export function setupPicker(el, apply) {
     return delays.get(n.ID) > 0 && checks.get(n.ID) !== "官网可达";
   }
   function draw() {
+    lockCatalog(!!refreshTask);
     const all = filtered();
     const valid = all.filter(passed);
     const hideFailed =
@@ -203,6 +312,7 @@ export function setupPicker(el, apply) {
     pane = name;
     $("#passed").checked = false;
     $(".eduSites").hidden = pane !== "list";
+    $("#catalogBar").hidden = pane === "custom";
     $("#onlyGood").hidden = pane === "custom";
     $("#pickerError").textContent = "";
     for (const b of dlg.querySelectorAll("[data-pane]"))
@@ -371,6 +481,8 @@ export function setupPicker(el, apply) {
         : name,
     );
     dlg.showModal();
+    if (name === "list" && state.Daily && (state.Due || Date.now() >= state.NextCheck * 1000))
+      action(() => updateCatalog("daily"))();
   };
   $("#changeNode").onclick = () => open("list");
   $("#lanOpen").onclick = () => open("pair");
@@ -395,6 +507,7 @@ export function setupPicker(el, apply) {
     },
     close: () => {
       stopProbe();
+      refreshTask?.abort();
       dlg.onclose = null;
       clearInterval(timer);
       signal.abort();

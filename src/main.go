@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 
+	"golang.org/x/net/websocket"
 	"netdesk/diag"
 	"os"
 	"path/filepath"
@@ -83,6 +84,8 @@ func serveHub(addr, key string, services *serviceHub) http.Handler {
 	local := &diagnosticAPI{slot: make(chan struct{}, 1)}
 	mux.HandleFunc("/diag/access", local.manage)
 	mux.HandleFunc("/save", saveFile)
+	mux.HandleFunc("/remote-library", remoteLibrary)
+	mux.HandleFunc("/remote", services.remote.handle)
 	mux.HandleFunc("/topology", topologyStore)
 	var gate sync.RWMutex
 	registerOperations(mux, local, resetDiag, services)
@@ -130,13 +133,21 @@ func serveHub(addr, key string, services *serviceHub) http.Handler {
 		}()
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src 'self' ws://"+addr+"/terminal-stream; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
 		if r.Host != addr {
 			http.Error(w, "无效主机", 403)
 			return
 		}
 		if r.URL.Path == diagnosticPath {
 			local.ServeHTTP(w, r)
+			return
+		}
+		if r.URL.Path == "/terminal-stream" {
+			if r.Method != "GET" || r.Header.Get("Origin") != "http://"+addr || !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+				http.Error(w, "无效终端请求", 403)
+				return
+			}
+			websocket.Server{Handler: func(ws *websocket.Conn) { services.remote.stream(ws, key) }}.ServeHTTP(w, r)
 			return
 		}
 		if r.Method == "GET" {
@@ -230,7 +241,9 @@ func main() {
 	stopAll()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	hub.remote.stopAll()
 	srv.Shutdown(ctx)
+	hub.remote.stopAll()
 	if hub.shutdownAll() > 0 {
 		alert("仍有临时防火墙规则待撤销，请重新打开 NetDesk，在本地服务页重试。")
 	}

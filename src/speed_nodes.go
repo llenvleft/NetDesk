@@ -21,8 +21,8 @@ import (
 	"unicode"
 )
 
-// Public endpoints are compiled into the application. The UI can only select
-// their IDs. User endpoints are separate, opt-in and never probed by auto mode.
+// The embedded directory is the offline fallback. Public endpoints are
+// selected by ID. Custom servers are never probed by smart selection.
 //
 //go:embed nodes.json
 var nodeDirectory []byte
@@ -34,30 +34,36 @@ type speedNode struct {
 	size                                   int
 }
 type nodeSettings struct {
-	Selected string
-	Custom   []speedNode
+	Selected    string
+	Custom      []speedNode
+	Catalog     *nodeCatalog `json:",omitempty"`
+	Daily       bool
+	LastAttempt int64
 }
 
-var nodeMu sync.Mutex
+var nodeMu, refreshMu sync.Mutex
 
-func builtins() []speedNode {
-	var directory []speedNode
-	check(json.Unmarshal(nodeDirectory, &directory))
-	nodes := []speedNode{
+func fixedNodes() []speedNode {
+	return []speedNode{
 		{ID: "ustc", Name: "中国科学技术大学", Region: "安徽合肥", Operator: "教育网", Base: strings.TrimSuffix(ustcURL, "/"), Kind: "ustc"},
 		{ID: "cloudflare", Name: "Cloudflare", Region: "全球就近接入", Operator: "Anycast", Base: "https://speed.cloudflare.com", Kind: "cloudflare"},
 	}
-	return append(nodes, directory...)
 }
-func publicGroup(extra bool) []speedNode {
-	return slices.DeleteFunc(builtins(), func(n speedNode) bool { return n.Extra != extra })
+
+func (s nodeSettings) publicNodes() []speedNode { return append(fixedNodes(), s.directory()...) }
+func (s nodeSettings) group(extra bool) []speedNode {
+	return slices.DeleteFunc(s.publicNodes(), func(n speedNode) bool { return n.Extra != extra })
 }
 func readNodes() nodeSettings {
 	s := nodeSettings{Selected: "auto"}
 	loadJSON("speed-nodes", &s)
+	if s.Catalog != nil && !validCatalog(s.Catalog.Nodes) {
+		s.Catalog = nil
+	}
+	s.normalizeSelection()
 	return s
 }
-func (s nodeSettings) all() []speedNode { return append(slices.Clone(s.Custom), builtins()...) }
+func (s nodeSettings) all() []speedNode { return append(slices.Clone(s.Custom), s.publicNodes()...) }
 func (s nodeSettings) find(id string) speedNode {
 	for _, n := range s.all() {
 		if n.ID == id {
@@ -109,15 +115,61 @@ func validateNode(n speedNode) (speedNode, error) {
 func speedNodes(w http.ResponseWriter, r *http.Request) {
 	var q struct {
 		Op, ID string
+		Daily  bool
 		Node   speedNode
 	}
 	decode(r, &q)
+	var message string
+	var updated *nodeCatalog
+	var attempt int64
+	var failed bool
+	if q.Op == "refresh" || q.Op == "daily" {
+		if !refreshMu.TryLock() {
+			panic("节点正在更新，请稍后再试")
+		}
+		defer refreshMu.Unlock()
+		snapshot := readNodes()
+		if q.Op == "refresh" || snapshot.due(time.Now()) {
+			c := publicSpeedConnection()
+			defer c.CloseIdleConnections()
+			var err error
+			message, err = snapshot.refresh(r.Context(), c)
+			if r.Context().Err() != nil {
+				return
+			}
+			attempt = time.Now().Unix()
+			if err != nil {
+				failed = true
+				message = err.Error()
+			} else {
+				updated = snapshot.Catalog
+			}
+		}
+	}
 	nodeMu.Lock()
 	defer nodeMu.Unlock()
 	s := readNodes()
 	idx := slices.IndexFunc(s.Custom, func(n speedNode) bool { return n.ID == q.ID })
 	switch q.Op {
 	case "", "list":
+	case "daily", "refresh":
+		if attempt != 0 {
+			s.LastAttempt = attempt
+		}
+		if updated != nil {
+			s.Catalog = updated
+		}
+	case "schedule":
+		s.Daily = q.Daily
+	case "reset":
+		if !refreshMu.TryLock() {
+			panic("请等待节点更新完成")
+		}
+		defer refreshMu.Unlock()
+		s.Catalog = nil
+		s.Daily = false
+		s.LastAttempt = 0
+		message = "已恢复内置节点，自动更新已关闭"
 	case "save":
 		n, e := validateNode(q.Node)
 		check(e)
@@ -151,10 +203,21 @@ func speedNodes(w http.ResponseWriter, r *http.Request) {
 	default:
 		panic("操作无效")
 	}
-	if q.Op != "" && q.Op != "list" {
+	if s.normalizeSelection() {
+		message += " · 原节点已移除，已切换至智能选择"
+	}
+	if q.Op != "" && q.Op != "list" && !(q.Op == "daily" && attempt == 0) {
 		saveJSON("speed-nodes", s)
 	}
-	jsonOut(w, M{"Selected": s.Selected, "Nodes": s.all()})
+	var updatedAt int64
+	if s.Catalog != nil {
+		updatedAt = s.Catalog.Updated
+	}
+	jsonOut(w, M{
+		"Selected": s.Selected, "Nodes": s.all(), "Updated": updatedAt,
+		"Daily": s.Daily, "Due": s.due(time.Now()), "NextCheck": s.LastAttempt + int64(catalogInterval/time.Second),
+		"Message": message, "Failed": failed,
+	})
 }
 
 func (n speedNode) label() string {
@@ -302,16 +365,17 @@ func probeNodes(w http.ResponseWriter, r *http.Request) {
 		IDs           []string
 	}
 	decode(r, &q)
-	nodes := publicGroup(q.Extra)
+	s := readNodes()
+	nodes := s.group(q.Extra)
 	if q.ID != "" {
-		nodes = []speedNode{readNodes().find(q.ID)}
+		nodes = []speedNode{s.find(q.ID)}
 	} else if q.IDs != nil {
 		if len(q.IDs) > 100 {
 			panic("节点列表过长")
 		}
 		nodes = slices.DeleteFunc(nodes, func(n speedNode) bool { return !slices.Contains(q.IDs, n.ID) })
 	}
-	c := speedConnection()
+	c := speedClient(len(nodes) != 1 || !nodes[0].Custom)
 	defer c.CloseIdleConnections()
 	if q.Stream {
 		ctx, cancel := context.WithCancel(r.Context())

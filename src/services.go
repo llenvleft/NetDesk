@@ -43,6 +43,7 @@ type localService struct {
 	slots            chan struct{}
 }
 type serviceHub struct {
+	remote  remoteHub
 	mu      sync.Mutex
 	manage  ruleChange
 	pending map[string]bool

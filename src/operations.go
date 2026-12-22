@@ -33,7 +33,7 @@ func registerOperations(m *http.ServeMux, local *diagnosticAPI, resetDiag func()
 	// Return only the fields needed by the dashboard. In particular no pairing
 	// credentials, service logs, file paths or full sample histories leave here.
 	m.HandleFunc("/workbench", func(w http.ResponseWriter, r *http.Request) {
-		var active []M
+		active := services.remote.board()
 		link.mu.Lock()
 		if link.cancel != nil {
 			address := link.host + " · ICMP"
@@ -129,6 +129,7 @@ func registerOperations(m *http.ServeMux, local *diagnosticAPI, resetDiag func()
 		}
 		if q.Scope == "all" {
 			check(resetDiag())
+			services.remote.stopAll()
 			stopAll()
 			link.stop(true)
 			for _, j := range jobs {

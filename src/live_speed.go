@@ -43,13 +43,16 @@ func liveSpeed(w http.ResponseWriter, r *http.Request) {
 	decode(r, &q)
 	auto := q.ID == "auto"
 	var options []speedNode
+	var candidates []speedNode
 	if q.ID == "lan" {
 		ip := net.ParseIP(q.IP)
 		if ip == nil || ip.To4() == nil || !(ip.IsPrivate() || ip.IsLoopback()) || len(q.Key) != 12 || !slices.Contains([]int{4, 16, 64}, q.Size) {
 			panic("请核对内网 IPv4、配对码和测试流量")
 		}
 		options = []speedNode{{ID: "lan", Name: "内网互测", Base: "http://" + ip.String() + ":49771", Kind: "lan", pair: q.Key, size: q.Size << 20}}
-	} else if !auto {
+	} else if auto {
+		candidates = readNodes().group(false)
+	} else {
 		options = []speedNode{readNodes().find(q.ID)}
 	}
 	w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
@@ -66,14 +69,14 @@ func liveSpeed(w http.ResponseWriter, r *http.Request) {
 			f.Flush()
 		}
 	}
-	c := speedConnection()
+	c := speedClient(auto || (!options[0].Custom && q.ID != "lan"))
 	defer c.CloseIdleConnections()
 	if auto {
 		v.Stage = "智能选点"
 		send()
 		found := make(chan exitInfo, 1)
 		go func() { found <- detectExit(ctx, c) }()
-		results := probeSpeedNodes(ctx, c, publicGroup(false), false, nil)
+		results := probeSpeedNodes(ctx, c, candidates, false, nil)
 		v.Exit = <-found
 		v.Delays = map[string]float64{}
 		for _, result := range results {

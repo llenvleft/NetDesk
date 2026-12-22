@@ -18,7 +18,9 @@ import { renderTool } from "./tools.js";
 import { operations, planning } from "./operations.js";
 import { dashboard, latest } from "./dashboard.js";
 import { topology, flushTopology } from "./topology.js";
+import { remote } from "./remote.js";
 const pages = {
+  remote: ["远程连接", "square-terminal", "SSH、串口 Console、Telnet 与远程桌面 · 支持多会话"],
   topology: ["网络拓扑", "network", "绘制设备、链路与区域，图纸自动保存在本机"],
   latest: [
     "最新测试结果",
@@ -72,6 +74,7 @@ const main = [
   "ping",
   "port",
   "history",
+  "remote",
   "tools",
   "subnet",
   "speed",
@@ -125,7 +128,7 @@ async function start() {
   info = await api("/info");
   setDevices(await api("/inventory"));
   $("#rail").innerHTML =
-    `<div class="brand"><img alt="" src="/logo.svg"><b>NetDesk</b></div>${nav("home")}<div class="navlabel">设备监测</div>${main.slice(1, 5).map(nav).join("")}<div class="navlabel">网络工具</div>${main.slice(5, -1).map(nav).join("")}<div class="railfoot">${nav("settings")}<div class="version"><span>NetDesk 1.10.1</span><span>${info.OS == "darwin" ? "macOS" : "Windows"} · 本地版</span></div></div>`;
+    `<div class="brand"><img alt="" src="/logo.svg"><b>NetDesk</b></div>${nav("home")}<div class="navlabel">设备监测</div>${main.slice(1, 5).map(nav).join("")}<div class="navlabel">网络工具</div>${main.slice(5, -1).map(nav).join("")}<div class="railfoot">${nav("settings")}<div class="version"><span>NetDesk 1.10.2</span><span>${info.OS == "darwin" ? "macOS" : "Windows"} · 本地版</span></div></div>`;
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-go]");
     if (b) {
@@ -269,6 +272,7 @@ function go(id, options = {}) {
           tiles(ids.filter((k) => k != "commands" || info.OS == "windows")),
       )
       .join("");
+  else if (id === "remote") clean = remote(el, info, options.focus, options.importRows);
   else if (id === "topology") clean = topology(el);
   else if (id == "subnet")
     planning(el, () => renderTool(id, $("#planBody"), info));
@@ -420,7 +424,7 @@ function inventory(view = "all") {
     B("load", "导入设备", "file-up", "primary");
   $("#template").onclick = template;
   $("#load").onclick = importer;
-  el.innerHTML = `<div class="row"><div class="jobtabs" id="deviceViews"><button data-view="all">全部记录</button><button data-view="targets">监测目标</button><button data-view="services">服务记录</button></div><span id="viewHint" class="note"></span></div><div class="card pad0"><div class="row inset"><input type="search" id="query" placeholder="搜索名称、IP、域名或端口" class="grow"><select id="group">${opt("", "所有分组") + groups.map((g) => opt(g)).join("")}</select>${B("all", "选择筛选结果") + B("reset", "取消选择") + B("export", "导出", "download")}</div><div id="devices"></div></div><div class="row card" id="deviceSelection"><strong id="chosen"></strong><span class="grow"></span>${B("delete", "移除", "trash-2", "danger") + B("toPing", "Ping 测试", "activity") + B("toPort", "端口测试", "cable", "primary")}</div>`;
+  el.innerHTML = `<div class="row"><div class="jobtabs" id="deviceViews"><button data-view="all">全部记录</button><button data-view="targets">监测目标</button><button data-view="services">服务记录</button></div><span id="viewHint" class="note"></span></div><div class="card pad0"><div class="row inset"><input type="search" id="query" placeholder="搜索名称、IP、域名或端口" class="grow"><select id="group">${opt("", "所有分组") + groups.map((g) => opt(g)).join("")}</select>${B("all", "选择筛选结果") + B("reset", "取消选择") + B("export", "导出", "download")}</div><div id="devices"></div></div><div class="row card" id="deviceSelection"><strong id="chosen"></strong><span class="grow"></span>${B("delete", "移除", "trash-2", "danger") + B("toTerminals", "导入终端", "square-terminal") + B("toPing", "Ping 测试", "activity") + B("toPort", "端口测试", "cable", "primary")}</div>`;
   let filtered = [],
     p = 0,
     grouped = new Map(),
@@ -609,6 +613,11 @@ function inventory(view = "all") {
       setDevices(ds);
       inventory();
     }
+  };
+  $("#toTerminals").onclick = () => {
+    const rows = actionable().map(i => devices[i]);
+    if(!rows.length) return toast("请先勾选要导入的设备");
+    go("remote",{importRows:rows});
   };
   for (let [id, k] of [
     ["toPing", "ping"],
@@ -1128,7 +1137,7 @@ function settings() {
   $("#eraseAll").onclick = busy($("#eraseAll"), async () => {
     if (
       !confirm(
-        "确定清除所有应用数据？将停止监测、抓包、所有本地服务和内网测速接收端，删除台账、拓扑图和自定义图标、全部历史、测试配置、自定义节点、模型配置与密钥、内存抓包和服务日志，关闭诊断 API。将尝试撤销共享服务临时规则，保留导出文件、系统备份和其他系统设置。此操作无法恢复。",
+        "确定清除所有应用数据？将断开 SSH、串口和 Telnet，删除终端库、已存密码、分组和已信任的 SSH 主机指纹，停止监测、抓包、所有本地服务和内网测速接收端，删除台账、拓扑图和自定义图标、全部历史、测试配置、自定义节点、模型配置与密钥、内存抓包和服务日志，关闭诊断 API。将尝试撤销共享服务临时规则，保留导出文件、系统备份和其他系统设置。此操作无法恢复。",
       )
     )
       return;

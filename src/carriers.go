@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -66,8 +67,23 @@ func carrierName(s string) string {
 	}
 	return ""
 }
-func speedConnection() *http.Client {
+func publicSpeedConnection() *http.Client {
+	return speedClient(true)
+}
+func speedConnection() *http.Client { return speedClient(false) }
+func speedClient(publicOnly bool) *http.Client {
 	dialer := net.Dialer{Timeout: 6 * time.Second}
+	// Check the resolved destination immediately before connect. Never send
+	// catalog-driven requests to loopback, link-local or private addresses.
+	if publicOnly {
+		dialer.Control = func(_, addr string, _ syscall.RawConn) error {
+			host, _, err := net.SplitHostPort(addr)
+			if err != nil || publicAddress(host) == "" {
+				return fmt.Errorf("公网节点解析到了非公网地址")
+			}
+			return nil
+		}
+	}
 	tr := &http.Transport{DisableCompression: true, ForceAttemptHTTP2: true, TLSHandshakeTimeout: 7 * time.Second,
 		DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
 			// Keep the reference ISP lookups on IPv4. Let dual-stack speed

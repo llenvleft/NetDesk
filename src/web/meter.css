@@ -301,7 +301,7 @@
 }
 #nodeRows {
   overflow: auto;
-  max-height: clamp(130px, calc(92vh - 395px), 420px);
+  max-height: clamp(130px, calc(92vh - 495px), 420px);
   min-height: 125px;
 }
 .nodeItem {
@@ -488,4 +488,42 @@
   background: #eef4f7;
   padding: 1px 7px;
   border-radius: 9px;
+}
+
+#catalogBar {
+  border-radius: 10px;
+  background: #f4f7fa;
+  padding: 10px 14px;
+}
+#catalogBar .grow {
+  min-width: 175px;
+}
+#catalogBar strong,
+#catalogBar label {
+  font-size: 13px;
+}
+#catalogBar label {
+  cursor: pointer;
+  color: #435e77;
+}
+#catalogBar small {
+  display: block;
+}
+#catalogStatus:not(:empty) {
+  margin-top: 5px;
+  color: var(--teal);
+}
+#catalogStatus.failed:not(:empty) {
+  color: #a25325;
+}
+#catalogRefresh {
+  color: var(--teal);
+  border-color: #b6dcd8;
+}
+#catalogBar button {
+  padding: 6px 10px;
+  min-height: 32px;
+}
+#choose [inert] {
+  opacity: 0.65;
 }

@@ -30,6 +30,10 @@ bash build.sh
 
 ## 资源与依赖
 
+- macOS 通过 Security.framework 访问登录钥匙串，Windows 使用系统 DPAPI 保护已保存的终端密码。无需额外安装凭据管理软件。
+
+- SSH 与串口分别使用 `golang.org/x/crypto/ssh` 和 `go.bug.st/serial`。Telnet 使用标准库 TCP 连接，内置终端通过 `golang.org/x/net/websocket` 和本机界面交换数据。`src/web/` 中的 xterm.js 6.0.0、样式和 addon-fit 0.11.0 随程序嵌入，使用终端无需访问 CDN。RDP 会调用本机客户端，Mac 需另装 Microsoft Windows App。
+
 - `src/web/` 存放前端页面、图标和样式。`src/diag/` 包含诊断与抓包模块。
 - `src/nodes.json` 和 `src/ustc.js` 随应用嵌入。构建时请保留这两个文件。
 - `src/packaging/` 提供图标和平台配置。仓库包含 Windows 编译所需的 `desk_windows_amd64.syso`。仅在改动图标或清单后，才需要进入 `src/` 重新生成该文件。

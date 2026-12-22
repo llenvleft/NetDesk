@@ -98,15 +98,17 @@ export function dashboard(panel, { devices, jobs, jobLabel, pages, preview }) {
       else ended.push(t);
     }
     for (const a of background) {
-      const title = a.Kind
-        ? a.Kind + " 服务"
-        : a.Page === "speed"
-          ? "内网测速接收端"
-          : "链路监控";
+      const title =
+        a.Title ||
+        (a.Kind
+          ? a.Kind + " 服务"
+          : a.Page === "speed"
+            ? "内网测速接收端"
+            : "链路监控");
       tasks.push({
-        key: a.Kind || a.Page,
+        key: a.Focus || a.Kind || a.Page,
         page: a.Page,
-        focus: a.Kind || (a.Page === "speed" ? "receiver" : ""),
+        focus: a.Focus || a.Kind || (a.Page === "speed" ? "receiver" : ""),
         title,
         target: a.Target,
         detail: a.Detail,

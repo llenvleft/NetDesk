@@ -47,6 +47,8 @@ func desktop(link string) {
 	defer w.Destroy()
 	w.SetSize(640, 420, view.HintMin)
 	hw := uintptr(w.Window())
+	clipboardOwner.Store(hw)
+	defer clipboardOwner.Store(0)
 	type notifyIcon struct {
 		Size                uint32
 		Wnd                 uintptr
