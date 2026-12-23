@@ -96,6 +96,9 @@ func (s *localService) ftpListener(l net.Listener) {
 	}
 }
 func (s *localService) ftp(c net.Conn, ip string) {
+	peer := c.RemoteAddr().String()
+	s.observe(peer, "等待登录", 0)
+	defer s.tracker.disconnect(peer)
 	defer c.Close()
 	stop := context.AfterFunc(s.ctx, func() { c.Close() })
 	defer stop()
@@ -104,7 +107,7 @@ func (s *localService) ftp(c net.Conn, ip string) {
 	defer closeData()
 	send := func(msg string) { fmt.Fprint(c, msg+"\r\n") }
 	c.SetDeadline(time.Now().Add(10 * time.Minute))
-	send("220 NetDesk read only")
+	send("220 NetDesk FTP")
 	input := bufio.NewScanner(c)
 	input.Buffer(make([]byte, 1024), 4096)
 	user, login := false, false
@@ -112,6 +115,14 @@ func (s *localService) ftp(c net.Conn, ip string) {
 	for input.Scan() {
 		cmd, arg, _ := strings.Cut(input.Text(), " ")
 		cmd = strings.ToUpper(cmd)
+		action := "控制请求"
+		switch cmd {
+		case "LIST", "NLST", "RETR", "STOR", "PWD", "CWD", "QUIT", "NOOP", "TYPE", "PASV", "EPSV":
+			action = cmd
+		case "USER", "PASS":
+			action = "登录请求"
+		}
+		s.observe(peer, action, 1)
 		switch cmd {
 		case "QUIT":
 			send("221 Bye")
@@ -126,9 +137,11 @@ func (s *localService) ftp(c net.Conn, ip string) {
 		case "PASS":
 			login = user && subtle.ConstantTimeCompare([]byte(arg), []byte(s.Password)) == 1
 			if !login {
+				s.observe(peer, "登录失败", 0)
 				send("530 Login failed")
 				return
 			}
+			s.observe(peer, "已登录", 0)
 			send("230 Logged in")
 			continue
 		case "FEAT":
@@ -148,7 +161,21 @@ func (s *localService) ftp(c net.Conn, ip string) {
 		if (cmd == "LIST" || cmd == "NLST") && strings.HasPrefix(arg, "-") {
 			_, arg, _ = strings.Cut(arg, " ")
 		}
-		rel, valid := sharePath(cwd, arg, true)
+		rel, valid := sharePath(cwd, arg, cmd == "CWD" || cmd == "CDUP")
+		switch cmd {
+		case "RETR", "LIST", "NLST", "MLSD", "SIZE", "MLST":
+			if !s.canRead() {
+				closeData()
+				send("550 Read access denied")
+				continue
+			}
+		case "STOR":
+			if !s.canWrite() || arg == "" || strings.HasSuffix(arg, "/") {
+				closeData()
+				send("550 Write access denied")
+				continue
+			}
+		}
 		switch cmd {
 		case "SYST":
 			send("215 UNIX Type: L8")
@@ -193,7 +220,7 @@ func (s *localService) ftp(c net.Conn, ip string) {
 			} else {
 				send(fmt.Sprintf("227 Entering Passive Mode (%s,%d,%d)", strings.ReplaceAll(s.Bind, ".", ","), port/256, port%256))
 			}
-		case "RETR", "NLST", "LIST", "MLSD":
+		case "RETR", "NLST", "LIST", "MLSD", "STOR":
 			if passive == nil {
 				send("425 Use passive mode")
 				continue
@@ -203,16 +230,25 @@ func (s *localService) ftp(c net.Conn, ip string) {
 				send("550 Not found")
 				continue
 			}
-			s.transfer(passive, cmd, rel, ip, send)
+			s.transfer(passive, cmd, rel, ip, peer, send)
 			closeData()
 		default:
 			send("502 Unsupported")
 		}
 	}
 }
-func (s *localService) transfer(p *passiveSlot, cmd, rel, ip string, send func(string)) {
+func (s *localService) transfer(p *passiveSlot, cmd, rel, ip, peer string, send func(string)) {
 	var src io.Reader
-	if cmd == "RETR" {
+	var upload *shareUpload
+	if cmd == "STOR" {
+		var err error
+		upload, err = s.beginUpload(rel)
+		if err != nil {
+			send("550 Cannot write file or file already exists")
+			return
+		}
+		defer upload.close()
+	} else if cmd == "RETR" {
 		f, e := s.readShared(rel)
 		if e != nil {
 			send("550 Not found")
@@ -227,11 +263,17 @@ func (s *localService) transfer(p *passiveSlot, cmd, rel, ip string, send func(s
 			return
 		}
 		var text strings.Builder
+		mode, overwrite := s.permission()
 		for _, fi := range list {
 			kind, perm := "file", "-r--r--r--"
 			if fi.IsDir() {
 				kind = "dir"
 				perm = "dr-xr-xr-x"
+				if mode == "both" {
+					perm = "drwxrwxrwx"
+				}
+			} else if overwrite {
+				perm = "-rw-rw-rw-"
 			}
 			switch cmd {
 			case "NLST":
@@ -256,7 +298,20 @@ func (s *localService) transfer(p *passiveSlot, cmd, rel, ip string, send func(s
 	}
 	cancel := context.AfterFunc(s.ctx, func() { d.Close() })
 	d.SetDeadline(time.Now().Add(5 * time.Minute))
-	_, err := io.Copy(d, src)
+	var err error
+	if upload != nil {
+		err = upload.receive(d)
+		if err == nil {
+			err = upload.commit()
+		}
+		status := "已上传"
+		if err != nil {
+			status = "上传失败"
+		}
+		s.observe(peer, status, 0)
+	} else {
+		_, err = io.Copy(d, src)
+	}
 	cancel()
 	d.Close()
 	if err != nil {

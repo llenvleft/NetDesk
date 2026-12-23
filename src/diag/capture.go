@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -32,11 +31,11 @@ type frame struct {
 	ci   gopacket.CaptureInfo
 }
 type buffer struct {
-	source       string
-	link         uint32
-	total, bytes int
-	frames       []frame
-	headers      []packet
+	source, filter string
+	link           uint32
+	total, bytes   int
+	frames         []frame
+	headers        []packet
 }
 
 func (b *buffer) add(f frame) {
@@ -192,15 +191,13 @@ func (c *capture) status() any {
 	// Packet metadata is append-only. Readers can retain immutable slices.
 	rows := b.headers[len(b.headers)-len(b.frames):]
 	c.mu.Unlock()
-	if rows == nil {
-		rows = []packet{}
-	}
-	return map[string]any{"revision": rev, "headers": len(b.headers), "rows": rows, "total": b.total, "source": b.source, "running": running, "note": note, "advice": advise(rows)}
+	view, notes := describeRows(rows)
+	return map[string]any{"revision": rev, "headers": len(b.headers), "rows": view, "total": b.total, "source": b.source, "filter": b.filter, "running": running, "note": note, "advice": notes}
 }
 
 var busy = errors.New("已有抓包任务，请先停止")
 
-func (c *capture) start(r *http.Request, name string) error {
+func (c *capture) start(r *http.Request, name, filter string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.cancel != nil {
@@ -227,17 +224,14 @@ func (c *capture) start(r *http.Request, name string) error {
 			h.Close()
 			return errors.New("不支持该网卡的链路类型，请选择其他网卡")
 		}
-		// Keep the app's own authenticated HTTP traffic out of loopback captures.
-		if addr, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {
-			if err := h.SetBPFFilter(fmt.Sprintf("not (host 127.0.0.1 and tcp port %d)", addr.Port)); err != nil {
-				h.Close()
-				return errors.New("无法排除本程序的本地通信，请选择其他网卡")
-			}
+		if err := applyFilter(h, r, filter); err != nil {
+			h.Close()
+			return err
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		c.cancel, c.done, c.note = cancel, make(chan struct{}), ""
 		c.revision++
-		c.cache = buffer{source: d.Label, link: link}
+		c.cache = buffer{source: d.Label, link: link, filter: filter}
 		go c.collect(ctx, h)
 		return nil
 	}

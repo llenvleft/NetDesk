@@ -2,7 +2,7 @@
 
 [返回项目主页](../README.md) · [源代码](../src/) · [第三方声明](../THIRD-PARTY.txt)
 
-使用 Go 1.24.5 或兼容版本。Go 模块、前端资源和平台构建脚本都在 `src/`。在仓库根目录打开终端，按平台执行以下命令。首次构建需要下载 Go 模块，前端随程序嵌入，无需安装 Node.js。
+使用 Go 1.25 或以上版本，本次构建使用 Go 1.26.12。SSH 文件传输使用 `github.com/pkg/sftp`。Go 模块、前端资源和平台构建脚本都在 `src/`。在仓库根目录打开终端，按平台执行以下命令。首次构建需要下载 Go 模块，前端随程序嵌入，无需安装 Node.js。
 
 ## Windows x64
 
@@ -27,6 +27,14 @@ bash build.sh
 ```
 
 脚本生成 `src/dist/NetDesk.app` 和 `src/dist/NetDesk.exe`。Mac 应用采用临时签名，实时抓包需要系统 libpcap 和 BPF 读取权限。
+
+## 抓包明细
+
+`src/diag/stages.go` 在每次读取状态时分析原始缓存对应的包头，`src/web/packet-list.js` 负责筛选、步骤定位和自动滚动。构建后可导入 `示例/TCP握手与挥手示例.pcap` 离线检查。
+
+## 文件服务
+
+`src/sharing.go` 处理共享范围和读取。`src/share_write.go` 统一管理运行中的权限和文件写入，`src/share_http.go`、`src/ftp.go` 和 `src/share_tftp.go` 分别处理各协议上传。新增文件使用同目录硬链接以避免同名覆盖。验证时建议在 APFS 或 NTFS 的临时目录中进行，绑定 127.0.0.1。
 
 ## 资源与依赖
 

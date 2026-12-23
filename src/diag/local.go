@@ -141,7 +141,14 @@ func RegisterProfiles(mux *http.ServeMux, profiles []Profile, save func([]Profil
 		return map[string]any{"rows": parseConnections(text), "truncated": strings.HasSuffix(text, "已截断。")}, nil
 	})
 	add("devices", func(*http.Request) (any, error) { list, err := devices(); return map[string]any{"items": list}, err })
-	add("start", func(r *http.Request) (any, error) { return nil, c.start(r, parameter(r)) })
+	add("filter", checkFilter)
+	add("start", func(r *http.Request) (any, error) {
+		name, filter, e := captureParams(r)
+		if e != nil {
+			return nil, e
+		}
+		return nil, c.start(r, name, filter)
+	})
 	add("stop", func(*http.Request) (any, error) { return nil, c.stop() })
 	add("ask", c.ask)
 	add("models", localModels)

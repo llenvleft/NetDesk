@@ -1,3 +1,5 @@
+import {packetList} from './packet-list.js'
+import {captureFilter} from './capture-filter.js'
 import {consult} from './consult.js'
 import {api,post,esc,toast,save,xlsx} from './lib.js'
 
@@ -60,6 +62,7 @@ export function mount(id,el) {
           <button class="dg-save" disabled>导出 PCAP</button>
           <button class="dg-clear" disabled>清空</button>
         </div>
+        <div class="dg-bpf"></div>
         <div class="dg-help">仅用于已授权的本机网卡。非混杂模式，每包最多 2,048 字节。返回工作台可继续抓包，打开其他功能会请求停止抓包，满 5 分钟自动停止。关闭窗口只会隐藏到系统托盘或 macOS 菜单栏，关闭或刷新前请先单击「停止」。开始或导入会替换缓存。<br>
           问诊保留最近 50 万个包头。表格及 PCAP 导出仅保留最近 2,048 包或 8 MiB，导出文件可能含敏感数据。
           <details><summary>抓包权限与离线文件</summary>Windows 需要安装官方 Npcap，若驱动限管理员使用，请联系管理员。macOS 需要 BPF 读取权限，可请管理员安装 Wireshark 的 ChmodBPF。离线导入无须驱动，支持经典 PCAP 2.4，最大 64 MiB 或 50 万包。</details>
@@ -79,71 +82,48 @@ export function mount(id,el) {
           <div class="muted">仅统计原始包缓存。上方问诊使用保留的全部包头。</div>
         </div>
       </div>
-      <div class="card stack">
+      <div class="card stack dg-packets">
+        <div class="row dg-bar">
+          <h3>数据包明细</h3>
+          <span class="dg-count muted"></span>
+          <span class="dg-pending"></span>
+          <button class="dg-latest" hidden>查看最新</button>
+          <button class="dg-follow" aria-pressed="true" title="开启后跟随最新匹配包。关闭时固定列表，后台继续采集。">自动滚动 · 开</button>
+          <button class="dg-prev">上页</button><button class="dg-next">下页</button>
+        </div>
         <div class="row dg-filters">
           <input class="dg-ip" aria-label="源或目的 IP" placeholder="源或目的 IP">
           <input class="dg-port" aria-label="源或目的端口" placeholder="端口，如 80,443" inputmode="numeric">
           <select aria-label="协议" class="dg-proto">${option('','全部协议')+['TCP','UDP','DNS','ARP','ICMP','ICMPv6','IPv4','IPv6','其他'].map(x=>option(x,x)).join('')}</select>
-          <span class="dg-count muted"></span>
-          <button class="dg-prev">上页</button><button class="dg-next">下页</button>
+          <select aria-label="TCP 事件" class="dg-event">
+            <option value="">全部事件</option><option value="open">三次握手</option><option value="close">四次挥手</option>
+            <option value="rst">连接复位</option><option value="retry">疑似重传</option><option value="zero">零窗口</option>
+          </select>
         </div>
         <div class="dg-detail"></div>
         <div class="tablewrap dg-list"></div>
       </div>`
+    const bpf=captureFilter($('.dg-bpf'))
     const device=$('.dg-device'),file=$('.dg-file')
-    let available=false,busy=false,epoch=0,page=0,state={rows:[],running:false},selected=null
-    qa=consult($('.qa'),id=>{
-      const index=state.rows.findIndex(p=>p.ID===id)
-      if(index<0)return
-      for(const c of ['.dg-ip','.dg-port','.dg-proto'])$(c).value=''
-      page=Math.floor((state.rows.length-1-index)/100)
-      detail(state.rows[index]);renderRows()
-      $('.dg-detail').scrollIntoView({block:'center'})
-      $('.dg-list tr.dg-selected')?.scrollIntoView({block:'nearest'})
-    })
+    let available=false,busy=false,epoch=0,state={rows:[],running:false}
+    const packets=packetList($('.dg-packets'))
+    qa=consult($('.qa'),packets.locate)
     el.activity=()=>state.running?{target:state.source||device.selectedOptions[0]?.textContent,detail:"已抓取 "+state.total+" 包"}:null
     function controls(){
       qa.sync(state,busy)
       const running=state.running,empty=!state.rows.length
       $('.dg-start').disabled=running||busy||!available
+      bpf.sync(running,busy,state.filter)
       device.disabled=running||busy||!available
       $('.dg-stop').disabled=!running||busy
       $('.dg-save').disabled=empty||busy
       $('.dg-clear').disabled=empty||running||busy
       $('.dg-open').disabled=running||busy
     }
-    function renderRows(){
-      const ip=$('.dg-ip').value.trim().toLowerCase(),proto=$('.dg-proto').value
-      const ports=$('.dg-port').value.trim().split(/[,，\s]+/).filter(Boolean).map(Number)
-      const rows=state.rows.filter(p=>
-        (!ip||[p.Src,p.Dst].includes(ip)) &&
-        (!ports.length||(['TCP','UDP','DNS'].includes(p.Proto)&&(ports.includes(p.SP)||ports.includes(p.DP)))) &&
-        (!proto||p.Proto===proto||(proto==='UDP'&&p.Proto==='DNS'))
-      ).reverse()
-      const last=Math.max(0,Math.ceil(rows.length/100)-1)
-      page=Math.min(Math.max(page,0),last)
-      $('.dg-count').textContent=`匹配 ${rows.length} 包 · ${page+1}/${last+1} 页`
-      $('.dg-prev').disabled=!page
-      $('.dg-next').disabled=page===last
-      $('.dg-list').innerHTML=table(['序号','时间','源地址','目的地址','协议','字节','摘要'],rows.slice(page*100,page*100+100).map(p=>{
-        const time=new Date(p.Time)
-        return `<tr data-packet="${p.ID}" class="${p.ID===selected?.ID?'dg-selected':''}"><td><button>${p.ID}</button></td>${cells([
-          time.toTimeString().slice(0,8)+'.'+String(time.getMilliseconds()).padStart(3,'0'),endpoint(p.Src,p.SP),endpoint(p.Dst,p.DP),p.Proto,p.Length,p.Info
-        ])}</tr>`
-      }))
-    }
-    function endpoint(ip,port){return !port?ip:(ip.includes(':')?'['+ip+']':ip)+':'+port}
-    function detail(p){
-      selected=p
-      const pieces=p?[`#${p.ID}  ·  ${new Date(p.Time).toLocaleString()}`,p.Proto+' '+p.Info,endpoint(p.Src,p.SP)+' → '+endpoint(p.Dst,p.DP),
-        `已保存 ${p.Saved} / ${p.Length} B`,p.Saved<p.Length?'已截断':'',p.Src&&p.Proto!=='ARP'?'TTL / 跳数限制 '+p.TTL:'',
-        p.Proto==='TCP'?`SEQ ${p.Seq}  ·  ACK ${p.Ack}  ·  数据 ${p.DataLen} B`:'']:[]
-      $('.dg-detail').textContent=pieces.filter(Boolean).join('    |    ')||'选择表格中的数据包，查看协议头详情。'
-    }
     function render(){
       controls()
       const {rows,total,running,note,advice,source}=state
-      $('.dg-state').textContent=(running?'● 抓包中':total?'已读取':'待抓包')+'  '+(source||'')+'  ·  共 '+total+' 包'
+      $('.dg-state').textContent=(running?'● 抓包中':total?'已读取':'待抓包')+'  '+(source||'')+'  ·  共 '+total+' 包'+(state.filter?'  ·  条件 '+state.filter:'')
       const bins=Array(60).fill(0)
       const now=Math.floor((running?Date.now():rows.at(-1)?.Time||Date.now())/1000)
       for(const p of rows){
@@ -153,7 +133,7 @@ export function mount(id,el) {
       chart($('.dg-chart'),[bins])
       $('.dg-foot').textContent=`缓存中最近 60 秒 · 峰值 ${bytes(Math.max(...bins))}/s · 保留 ${rows.length} 包 · 截断 ${rows.filter(p=>p.Saved<p.Length).length} 包 ${note}`
       $('.dg-notes').textContent=(advice||[]).join('\n')||'开始抓包或导入 PCAP，查看 TCP 握手、疑似重传和 DNS 错误。'
-      renderRows()
+      packets.sync(state)
     }
     async function update(){
       const key=++epoch
@@ -174,7 +154,11 @@ export function mount(id,el) {
       controls()
       try{
         await fn()
-        if(reset){page=0;detail(null);state.rows=[];state.total=0;state.revision=undefined;controls();for(const c of ['.dg-ip','.dg-port','.dg-proto'])$(c).value=''}
+        if(reset){
+          state={...state,rows:[],total:0,revision:undefined}
+          packets.sync(state)
+          controls()
+        }
       }catch(e){fail(e)}
       finally{
         if(!closed)await update().catch(fail)
@@ -183,7 +167,9 @@ export function mount(id,el) {
       }
     }
     $('.dg-start').onclick=()=>act(async()=>{
-      await call('start',{id:device.value})
+      const filter=bpf.value()
+      try{await call('start',{id:device.value,filter})}catch(e){bpf.error(e.message);throw e}
+      state.filter=filter
       state.running=true
       if(closed)await call('stop')
     },true)
@@ -198,22 +184,12 @@ export function mount(id,el) {
       act(()=>post('/diag/import',f),true)
     }
     $('.dg-save').onclick=()=>act(async()=>save(await (await post('/diag/export')).blob(),filename+'.pcap'))
-    $('.dg-filters').oninput=()=>{page=0;detail(null);renderRows()}
-    $('.dg-prev').onclick=()=>{page--;renderRows()}
-    $('.dg-next').onclick=()=>{page++;renderRows()}
-    $('.dg-list').onclick=e=>{
-      const row=e.target.closest('[data-packet]')
-      if(!row)return
-      detail(state.rows.find(p=>p.ID===Number(row.dataset.packet)))
-      renderRows()
-    }
-    detail(null)
     call('devices').then(({items})=>{
       device.innerHTML=items.map(d=>option(d.Name,d.Label)).join('')
       available=true
     }).catch(e=>{
       device.innerHTML=option('','实时抓包不可用')
-      $('.dg-error').textContent=e.message+'。仍可导入 PCAP。'
+      $('.dg-help .dg-error').textContent=e.message+'。仍可导入 PCAP。'
     }).finally(controls)
     update().catch(fail)
   }

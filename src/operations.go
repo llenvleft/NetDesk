@@ -174,7 +174,7 @@ func eraseRecords(scope string) {
 	defer tx.Rollback()
 	tables := []string{"speed"}
 	if scope == "all" {
-		tables = append(tables, "kv", "event", "detail", "hourly", "daily")
+		tables = append(tables, "kv", "event", "detail", "hourly", "daily", "clients")
 	}
 	for _, t := range tables {
 		_, e = tx.Exec("DELETE FROM " + t)

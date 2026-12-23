@@ -20,7 +20,6 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/net/idna"
 	"golang.org/x/net/websocket"
-	"golang.org/x/text/encoding/htmlindex"
 )
 
 // A session belongs to this desktop instance. Its random ID is sent only in
@@ -32,6 +31,8 @@ type remoteHub struct {
 	sequence uint64
 }
 type consoleSession struct {
+	sshClient                       *ssh.Client
+	transfer                        fileTransfer
 	id, kind, target, device, label string
 	number                          uint64
 	in                              io.Writer
@@ -206,7 +207,7 @@ func openSSH(ctx context.Context, q *remoteRequest) (*consoleSession, M, error) 
 	}
 	go func() { shell.Wait(); writer.Close() }()
 	keep = true
-	return &consoleSession{kind: "ssh", target: addr, in: input, out: reader, resize: shell.WindowChange, shutdown: func() { reader.Close(); client.Close() }}, nil, nil
+	return &consoleSession{sshClient: client, kind: "ssh", target: addr, in: input, out: reader, resize: shell.WindowChange, shutdown: func() { reader.Close(); client.Close() }}, nil, nil
 }
 
 func openConsole(q remoteRequest, available []string) (*consoleSession, error) {
@@ -228,30 +229,6 @@ func openConsole(q remoteRequest, available []string) (*consoleSession, error) {
 	return &consoleSession{kind: "serial", device: serialName(q.Device), target: fmt.Sprintf("%s · %d", q.Device, q.Baud), in: p, out: p, shutdown: func() { p.Close() }}, nil
 }
 
-// Keep the write codec aligned with the browser's streaming TextDecoder.
-func terminalBytes(charset, text string) ([]byte, error) {
-	if len(text) > 64<<10 {
-		return nil, fmt.Errorf("一次输入过长，请分段粘贴")
-	}
-	if charset == "default" {
-		charset = defaultCharset()
-	}
-	if charset == "utf-8" {
-		return []byte(text), nil
-	}
-	switch charset {
-	case "gbk", "gb18030", "big5", "shift_jis", "euc-kr", "windows-874", "windows-1250", "windows-1251", "windows-1252", "windows-1253", "windows-1254", "windows-1255", "windows-1256", "windows-1257", "windows-1258":
-		enc, e := htmlindex.Get(charset)
-		if e == nil {
-			b, err := enc.NewEncoder().Bytes([]byte(text))
-			if err != nil {
-				return nil, fmt.Errorf("当前编码无法表示输入的字符，请切换编码")
-			}
-			return b, nil
-		}
-	}
-	return nil, fmt.Errorf("不支持的终端编码")
-}
 func serialName(dev string) string {
 	// The two macOS device names can refer to the same physical adapter.
 	return strings.Replace(dev, "/dev/tty.", "/dev/cu.", 1)

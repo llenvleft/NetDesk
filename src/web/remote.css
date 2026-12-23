@@ -750,3 +750,76 @@ main:has(#content > .rc) {
     flex: 1;
   }
 }
+.rc-tools .rc-files {
+  color: #78f2d8;
+  border-color: #357876;
+}
+.sf-hover {
+  outline: 3px dashed #23b39d;
+  outline-offset: -4px;
+}
+.sf-dialog {
+  width: min(800px, 94vw);
+  overflow-wrap: anywhere;
+  box-shadow: 0 16px 60px #10263b35;
+}
+.sf-dialog .stack {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sf-dialog form input {
+  flex: 1 1 180px;
+  font-family: ui-monospace, monospace;
+}
+.sf-dialog .sf-list {
+  max-height: min(38vh, 340px);
+  min-height: 115px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.sf-list td:first-child {
+  white-space: normal;
+  min-width: 140px;
+  max-width: 310px;
+  word-break: break-word;
+}
+.sf-list td {
+  padding: 7px 12px;
+}
+.sf-list button {
+  min-height: 28px;
+  padding: 5px 10px;
+  color: var(--teal);
+}
+.sf-list svg {
+  vertical-align: middle;
+  color: var(--teal);
+}
+.sf-drop {
+  padding: 14px;
+  background: #f1faf8;
+  border: 1px dashed #79c6bc;
+  border-radius: 10px;
+}
+.sf-dest {
+  display: block;
+  margin-top: 8px;
+}
+.sf-selection {
+  flex: 1 1 155px;
+  max-height: 85px;
+  overflow: auto;
+}
+.sf-note {
+  color: var(--teal);
+  font-size: 13px;
+  flex: 1 1 140px;
+}
+.sf-note.sf-error {
+  color: #b34221;
+}
+.sf-dialog progress {
+  width: 100%;
+  accent-color: var(--teal);
+}

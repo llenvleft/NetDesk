@@ -85,6 +85,7 @@ func serveHub(addr, key string, services *serviceHub) http.Handler {
 	mux.HandleFunc("/diag/access", local.manage)
 	mux.HandleFunc("/save", saveFile)
 	mux.HandleFunc("/remote-library", remoteLibrary)
+	mux.HandleFunc("/ssh-files", services.remote.files)
 	mux.HandleFunc("/remote", services.remote.handle)
 	mux.HandleFunc("/topology", topologyStore)
 	var gate sync.RWMutex
@@ -94,7 +95,7 @@ func serveHub(addr, key string, services *serviceHub) http.Handler {
 		for k := range jobs {
 			options[k] = jobSettings(k)
 		}
-		jsonOut(w, M{"Options": options, "OS": runtime.GOOS, "Prefs": prefs(), "Auto": autoEnabled(), "Home": home})
+		jsonOut(w, M{"Options": options, "Encodings": terminalEncodings, "SystemCharset": defaultCharset(), "OS": runtime.GOOS, "Prefs": prefs(), "Auto": autoEnabled(), "Home": home})
 	})
 	mux.HandleFunc("/prefs", func(w http.ResponseWriter, r *http.Request) {
 		var p Settings
@@ -158,7 +159,11 @@ func serveHub(addr, key string, services *serviceHub) http.Handler {
 			http.Error(w, "会话失效，请重启应用", 403)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
+		limit := int64(64 << 20)
+		if r.URL.Path == "/ssh-files" {
+			limit = maxTransfer + 16384
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		if r.URL.Path == "/erase" {
 			if !gate.TryLock() {
 				panic("有任务正在处理，请稍后再试")

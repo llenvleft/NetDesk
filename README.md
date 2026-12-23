@@ -2,11 +2,17 @@
 
 **Windows 和 macOS 上的网络巡检、故障排查与拓扑绘制工具。** 用一份设备清单持续检查主机和服务，在工作台点开异常目标，再用抓包问诊核对连接卡在哪一步。台账、历史和拓扑保存在本机，离线问诊无需配置模型。
 
+**GitHub 下载 1.10.3**　[Windows x64](https://github.com/llenvleft/NetDesk/releases/download/v1.10.3/NetDesk-1.10.3-Windows-x64.zip)　·　[macOS Apple 芯片](https://github.com/llenvleft/NetDesk/releases/download/v1.10.3/NetDesk-1.10.3-macOS-arm64.zip)　·　[全部文件与发布说明](https://github.com/llenvleft/NetDesk/releases/tag/v1.10.3)
+
+**1.10.3 抓包明细**　抓包明细可逐包追踪 TCP 三次握手与四次挥手，点击包号查看头部字段和耗时。关闭自动滚动即可固定列表，后台继续抓包。[查看界面](docs/gallery.md#抓包问诊) · [示例 PCAP](示例/TCP握手与挥手示例.pcap)
+
+**1.10.3 共享权限**　HTTP、FTP、TFTP 共享可在运行中切换只读、仅上传和读写，覆盖同名文件需单独开启。[查看权限设置与网页上传](docs/gallery.md#文件共享权限)
+
+**1.10.3 文件传输与客户端记录**　SSH 支持拖放文件、选择上传和 SFTP 下载。SSH、串口和 Telnet 可独立切换 32 种编码。本地服务可按地址检索实时客户端及历史记录。抓包分析支持按方向、IP、网段、协议和端口生成 BPF 条件，并提供语法检查和 12 个示例。[查看新版界面](docs/gallery.md#文件传输与客户端记录) · [从源码构建](docs/BUILD.md)
+
 **1.10.2 远程连接与终端库**　从设备台账批量导入 SSH、串口 Console、Telnet 和远程桌面配置，按地区、机房或用途建立多级分组。每个终端可独立命名，SSH、串口和 Telnet 可在连接中切换编码。双击标签可改名，点击「保存终端」可保留设置、账号和加密密码。终端支持选区复制和多行粘贴确认，RDP 可按主机开启剪贴板共享。[使用说明](docs/使用说明.md#远程连接) · [查看界面](docs/gallery.md#远程连接)
 
 **1.10.2 动态节点更新**　在「网速测试 → 更换测速节点」中手动同步 NetDesk 和 LibreSpeed 目录，也可开启每日自动更新。[操作说明](docs/使用说明.md#动态更新测速节点) · [界面预览](docs/images/node-update.png)
-
-**预发布版本 1.10.2**　[Windows x64](https://github.com/llenvleft/NetDesk/releases/download/v1.10.2/NetDesk-1.10.2-Windows-x64.zip)　·　[macOS Apple 芯片](https://github.com/llenvleft/NetDesk/releases/download/v1.10.2/NetDesk-1.10.2-macOS-arm64.zip)　·　[全部文件与发布说明](https://github.com/llenvleft/NetDesk/releases/tag/v1.10.2)
 
 [界面图集](docs/gallery.md) · [使用说明](docs/使用说明.md) · [模型与诊断 API](docs/模型与诊断API.md) · [从源码构建](docs/BUILD.md) · [浏览源码](src/) · [使用许可](LICENSE)
 
@@ -18,12 +24,12 @@
 
 | 平台 | 启动方式 | 验证与依赖 |
 | --- | --- | --- |
-| Windows x64 | 解压后运行 `NetDesk.exe` | **已在 Windows 实机验证可运行**。需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)，实时抓包另需 [Npcap](https://npcap.com/#download)。EXE 未签名。 |
+| Windows x64 | 解压后运行 `NetDesk.exe` | 需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)，实时抓包另需 [Npcap](https://npcap.com/#download)。EXE 未签名。 |
 | macOS 12.3+ · arm64 | 解压后打开 `NetDesk.app` | 已在 Apple 芯片 Mac 上验证。使用临时签名，未经 Apple 公证。实时抓包需要 BPF 读取权限。 |
 
-Windows 实测反馈来自旧版，1.10.2 的远程连接功能尚未在 Windows 实机验证，请按实际部署环境核对兼容性。两个平台都可以直接导入示例 PCAP，无需抓包驱动。
+Windows 实测反馈来自旧版，1.10.3 的新增功能尚未在 Windows 实机验证，请按实际部署环境核对兼容性。两个平台都可以直接导入示例 PCAP，无需抓包驱动。
 
-升级前请从系统托盘或菜单栏退出旧版。本次重新发布了 1.10.2，已下载同版本的用户请重新下载。可用 [SHA-256 清单](https://github.com/llenvleft/NetDesk/releases/download/v1.10.2/SHA256SUMS.txt) 校验文件。自行编译可下载[含许可和示例的源码包](https://github.com/llenvleft/NetDesk/releases/download/v1.10.2/NetDesk-1.10.2-source.zip)。
+升级前请从系统托盘或菜单栏退出旧版。可用 [SHA-256 清单](https://github.com/llenvleft/NetDesk/releases/download/v1.10.3/SHA256SUMS.txt) 校验文件。也可下载 [1.10.3 源码包](https://github.com/llenvleft/NetDesk/releases/download/v1.10.3/NetDesk-1.10.3-source.zip)。
 
 ## 从工作台找到异常设备
 
@@ -68,7 +74,7 @@ Windows 实测反馈来自旧版，1.10.2 的远程连接功能尚未在 Windows
 | 远程连接 | 多会话、终端命名与多级分组、台账导入、SSH 密码或私钥登录、串口 Console、Telnet、RDP 客户端与配置导出、macOS 屏幕共享 |
 | 网络巡检 | 本机网卡与地址分类、Wi-Fi 信道分析、网卡流量、链路时延与中断恢复、IP 冲突检测 |
 | 访问排障 | 路由追踪、多 DNS 对比、网站响应、HTTPS 证书检查、ARP 表、网络连接 |
-| 临时服务 | HTTP、FTP、TFTP 目录共享，Syslog 日志接收，DHCP 与 RADIUS 实验服务，按客户端 IP 限制访问 |
+| 临时服务 | HTTP、FTP、TFTP 文件共享与读写权限，Syslog 日志接收，DHCP 与 RADIUS 实验服务，按客户端 IP 限制访问 |
 | 系统维护 | Linux 命令速查、本机防火墙规则管理、历史数据分级保留和清理 |
 
 [浏览诊断工具界面](docs/gallery.md#诊断工具) · [导入模板与示例](示例/) · [查看全部操作说明](docs/使用说明.md)

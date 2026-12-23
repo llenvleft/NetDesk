@@ -20,7 +20,11 @@ import { dashboard, latest } from "./dashboard.js";
 import { topology, flushTopology } from "./topology.js";
 import { remote } from "./remote.js";
 const pages = {
-  remote: ["远程连接", "square-terminal", "SSH、串口 Console、Telnet 与远程桌面 · 支持多会话"],
+  remote: [
+    "远程连接",
+    "square-terminal",
+    "SSH、串口 Console、Telnet 与远程桌面 · 支持多会话",
+  ],
   topology: ["网络拓扑", "network", "绘制设备、链路与区域，图纸自动保存在本机"],
   latest: [
     "最新测试结果",
@@ -128,7 +132,7 @@ async function start() {
   info = await api("/info");
   setDevices(await api("/inventory"));
   $("#rail").innerHTML =
-    `<div class="brand"><img alt="" src="/logo.svg"><b>NetDesk</b></div>${nav("home")}<div class="navlabel">设备监测</div>${main.slice(1, 5).map(nav).join("")}<div class="navlabel">网络工具</div>${main.slice(5, -1).map(nav).join("")}<div class="railfoot">${nav("settings")}<div class="version"><span>NetDesk 1.10.2</span><span>${info.OS == "darwin" ? "macOS" : "Windows"} · 本地版</span></div></div>`;
+    `<div class="brand"><img alt="" src="/logo.svg"><b>NetDesk</b></div>${nav("home")}<div class="navlabel">设备监测</div>${main.slice(1, 5).map(nav).join("")}<div class="navlabel">网络工具</div>${main.slice(5, -1).map(nav).join("")}<div class="railfoot">${nav("settings")}<div class="version"><span>NetDesk 1.10.3</span><span>${info.OS == "darwin" ? "macOS" : "Windows"} · 本地版</span></div></div>`;
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-go]");
     if (b) {
@@ -272,13 +276,14 @@ function go(id, options = {}) {
           tiles(ids.filter((k) => k != "commands" || info.OS == "windows")),
       )
       .join("");
-  else if (id === "remote") clean = remote(el, info, options.focus, options.importRows);
+  else if (id === "remote")
+    clean = remote(el, info, options.focus, options.importRows);
   else if (id === "topology") clean = topology(el);
   else if (id == "subnet")
     planning(el, () => renderTool(id, $("#planBody"), info));
   else if (operations[id]) clean = operations[id](el, info, options.focus);
   else if (id == "ping" || id == "port") monitor(id, options.target);
-  else if (id == "history") history();
+  else if (id == "history") history(options.focus);
   else if (id == "settings") settings();
   else if (
     ["capture", "traffic", "nic", "arp", "connections", "commands"].includes(id)
@@ -615,9 +620,9 @@ function inventory(view = "all") {
     }
   };
   $("#toTerminals").onclick = () => {
-    const rows = actionable().map(i => devices[i]);
-    if(!rows.length) return toast("请先勾选要导入的设备");
-    go("remote",{importRows:rows});
+    const rows = actionable().map((i) => devices[i]);
+    if (!rows.length) return toast("请先勾选要导入的设备");
+    go("remote", { importRows: rows });
   };
   for (let [id, k] of [
     ["toPing", "ping"],
@@ -1011,7 +1016,7 @@ function drawSingle(j) {
   $("#export").onclick = () =>
     xlsx([cols, ...rows.map(fields)], jobLabel[chosenJob[current]] + "结果");
 }
-function history() {
+function history(focus) {
   el.innerHTML = `<div class="card pad0"><div class="row inset"><select id="tab">${Object.entries(
     {
       event: "异常与恢复",
@@ -1019,13 +1024,16 @@ function history() {
       hourly: "每小时统计",
       daily: "每日可用率",
       speed: "测速记录",
+      clients: "服务客户端",
     },
   )
     .map(([x, y]) => opt(x, y))
     .join(
       "",
-    )}</select><input type="date" id="when"><input class="grow" id="keyword" placeholder="IP / 域名 / 端口 / 协议">${B("find", "查询", "search", "primary") + B("out", "导出本页", "download") + B("clearSpeed", "仅清理测速历史", "trash-2", "danger") + B("clearHistory", "清理历史记录", "trash-2", "danger")}</div><div id="records"></div></div><p class="note">统计只包含已完成的检查。状态变化按目标和协议记录。详细记录的保存期限可在设置中调整。</p>`;
+    )}</select><input type="date" id="when"><input class="grow" id="keyword" placeholder="IP / 域名 / 端口 / 协议">${B("find", "查询", "search", "primary") + B("out", "导出本页", "download") + B("clearSpeed", "仅清理测速历史", "trash-2", "danger") + B("clearHistory", "清理历史记录", "trash-2", "danger")}</div><div id="records"></div></div><p class="note" id="histHint">统计只包含已完成的检查。状态变化按目标和协议记录。详细记录的保存期限可在设置中调整。</p>`;
   let seq = 0;
+  const hint = $("#histHint").textContent;
+  if (focus === "clients") $("#tab").value = "clients";
   function historyFilter() {
     const day = $("#when").value;
     const start = day ? new Date(day + "T00:00:00") : null;
@@ -1054,6 +1062,38 @@ function history() {
           : [x.Status]),
         x.MS ? x.MS.toFixed(2) : "—",
       ]);
+    $("#histHint").textContent =
+      tab === "clients"
+        ? "按最近活动时间筛选。TCP 每条连接单独记录，UDP 同一来源在 60 秒内合并。保存期限跟随异常及恢复记录。"
+        : hint;
+    $("#keyword").placeholder =
+      tab === "clients"
+        ? "客户端 IP / 服务 / 端口 / MAC"
+        : "IP / 域名 / 端口 / 协议";
+    if (tab === "clients") {
+      cols = [
+        "最近活动",
+        "服务",
+        "客户端 IP 与端口",
+        "本机地址",
+        "首次连接 / 活动",
+        "请求数",
+        "最后动作",
+        "TCP 断开时间",
+      ];
+      data = rows
+        .slice(0, 100)
+        .map((x) => [
+          date(x.Last),
+          x.Kind,
+          x.Peer,
+          x.Local,
+          date(x.First),
+          x.Count,
+          x.Action,
+          date(x.Ended),
+        ]);
+    }
     $("#records").innerHTML =
       table(cols, data.map(cells).join(""), "该时间范围内暂无记录") +
       `<div class="row pager"><span class="grow">第 ${p + 1} 页 · 本页 ${data.length} 条</span>${B("prev", "上一页") + B("next", "下一页")}</div>`;
@@ -1079,7 +1119,7 @@ function history() {
          : ""
      }
      <label><input type="radio" name="clearScope" value="category" ${filtered ? "" : "checked"}> 清理「${esc(label)}」全部记录，忽略日期和关键词</label>
-     <label><input type="radio" name="clearScope" value="history"> 清理所有历史，包括异常与恢复、测试明细、小时与每日统计、测速记录</label>
+     <label><input type="radio" name="clearScope" value="history"> 清理所有历史，包括异常与恢复、测试明细、小时与每日统计、测速记录及服务客户端记录</label>
      <div id="message" class="banner warn">删除后无法恢复。台账、设置和运行中的任务会保留。持续监测会继续写入新记录，各类历史独立保存。</div>
      <div class="row"><span class="grow"></span><button id="cancelClear" autofocus>取消</button><button id="doClear" class="danger">确认清理</button></div></div>`;
     modal.showModal();
@@ -1120,7 +1160,7 @@ function settings() {
   const prefs = {
     Detail: "每次测试明细",
     Hour: "每小时统计",
-    Event: "异常及恢复记录",
+    Event: "异常及恢复、服务客户端记录",
     Day: "每日可用率",
     Speed: "网速记录",
   };

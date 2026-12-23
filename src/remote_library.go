@@ -82,7 +82,7 @@ func (p terminalProfile) validate() {
 	if p.Kind != "ssh" && !slices.Contains([]string{"CR", "LF", "CRLF"}, p.EOL) {
 		panic("回车设置无效")
 	}
-	if !slices.Contains([]string{"default", "utf-8", "gbk", "gb18030", "big5", "windows-1252", "shift_jis", "euc-kr"}, p.Charset) {
+	if _, ok := terminalCodecs[p.Charset]; p.Charset != "default" && !ok {
 		panic("编码无效")
 	}
 }

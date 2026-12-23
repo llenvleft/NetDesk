@@ -22,6 +22,8 @@ func initDB() {
  CREATE INDEX IF NOT EXISTS dt ON detail(t);
  CREATE TABLE IF NOT EXISTS event(t INTEGER,k TEXT,s TEXT,ms REAL);
  CREATE INDEX IF NOT EXISTS et ON event(t);
+ CREATE TABLE IF NOT EXISTS clients(id TEXT PRIMARY KEY,t INTEGER,k TEXT,kind TEXT,local TEXT,peer TEXT,action TEXT,first INTEGER,n INTEGER,ended INTEGER NOT NULL DEFAULT 0);
+ CREATE INDEX IF NOT EXISTS client_time ON clients(t);
  CREATE TABLE IF NOT EXISTS speed(t INTEGER,k TEXT,s TEXT,ms REAL);
  CREATE TABLE IF NOT EXISTS hourly(t INTEGER,k TEXT,n INTEGER,ok INTEGER,total REAL,PRIMARY KEY(t,k)) WITHOUT ROWID;
  CREATE TABLE IF NOT EXISTS daily(t INTEGER,k TEXT,n INTEGER,ok INTEGER,total REAL,PRIMARY KEY(t,k)) WITHOUT ROWID;`)
@@ -50,7 +52,7 @@ func prune() {
 	defer clean.Unlock()
 	defer func() { recover() }()
 	p := prefs()
-	for name, days := range map[string]int{"detail": p.Detail, "hourly": p.Hour, "event": p.Event, "daily": p.Day, "speed": p.Speed} {
+	for name, days := range map[string]int{"detail": p.Detail, "hourly": p.Hour, "event": p.Event, "daily": p.Day, "speed": p.Speed, "clients": p.Event} {
 		cutoff := time.Now().AddDate(0, 0, -days).Unix()
 		for {
 			r, e := db.Exec("DELETE FROM "+name+" WHERE t IN (SELECT t FROM "+name+" WHERE t<? ORDER BY t LIMIT 2000)", cutoff)
@@ -113,6 +115,13 @@ func history(w http.ResponseWriter, r *http.Request) {
 		From, Until int64
 	}
 	decode(r, &q)
+	if q.Until == 0 {
+		q.Until = time.Now().Unix() + 1
+	}
+	if q.Tab == "clients" {
+		clientHistory(w, q.From, q.Until, q.Search, q.Offset)
+		return
+	}
 	cols := "t,k,s,ms,0,0"
 	switch q.Tab {
 	case "hourly", "daily":
@@ -121,9 +130,7 @@ func history(w http.ResponseWriter, r *http.Request) {
 	default:
 		panic("无效记录类别")
 	}
-	if q.Until == 0 {
-		q.Until = time.Now().Unix() + 1
-	}
+
 	rows, e := db.Query("SELECT "+cols+" FROM "+q.Tab+" WHERE t>=? AND t<? AND instr(k,?)>0 ORDER BY t DESC,k LIMIT 101 OFFSET ?", q.From, q.Until, q.Search, q.Offset)
 	check(e)
 	defer rows.Close()
@@ -150,7 +157,7 @@ func clearHistory(w http.ResponseWriter, r *http.Request) {
 	if !q.Confirm {
 		panic("请确认清理范围")
 	}
-	tables := []string{"event", "detail", "hourly", "daily", "speed"}
+	tables := []string{"event", "detail", "hourly", "daily", "speed", "clients"}
 	switch q.Scope {
 	case "history":
 	case "category", "filtered":
@@ -168,6 +175,9 @@ func clearHistory(w http.ResponseWriter, r *http.Request) {
 			panic("请先设置查询条件")
 		}
 		where = " WHERE instr(k,?)>0"
+		if q.Tab == "clients" {
+			where = " WHERE instr(lower(k),lower(?))>0"
+		}
 		params = append(params, q.Search)
 		if q.Until != 0 {
 			where += " AND t>=? AND t<?"
@@ -188,5 +198,8 @@ func clearHistory(w http.ResponseWriter, r *http.Request) {
 		count += n
 	}
 	check(tx.Commit())
+	if slices.Contains(tables, "clients") {
+		clientCleanup.Add(1)
+	}
 	jsonOut(w, M{"Deleted": count})
 }

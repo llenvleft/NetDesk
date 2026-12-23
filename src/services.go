@@ -21,24 +21,26 @@ type serviceConfig struct {
 	Op, Kind, Bind, Peer, File, User, Password, Secret, MAC, Lease string
 	Port                                                           int
 	Access, LeaseEnd                                               string
-	ShareMode                                                      string
+	ShareMode, Permission                                          string
+	Overwrite                                                      bool
 	ManualFirewall                                                 bool
 	Confirm, Isolated                                              bool
 }
 type localService struct {
+	tracker clientTracker
 	serviceConfig
 	hub              *serviceHub
 	ctx              context.Context
 	cancel           context.CancelFunc
 	close            func()
-	file             *os.File
+	single           bool
+	policy           sharePolicy
 	root             *os.Root
 	clients          map[string]bool
 	leases           *leasePool
 	ruleID, firewall string
 	ports            []int
 	pool             []*passiveSlot
-	size             int64
 	name             string
 	slots            chan struct{}
 }
@@ -80,6 +82,12 @@ func (h *serviceHub) handle(w http.ResponseWriter, r *http.Request) {
 		s := &localService{serviceConfig: q, hub: h, slots: make(chan struct{}, 8)}
 		s.start()
 		h.active[q.Kind] = s
+	case "permission":
+		s := h.active[q.Kind]
+		if s == nil || !q.Confirm || !fileService(q.Kind) {
+			panic("请确认运行中的文件服务和新权限")
+		}
+		s.setPermission(q.Permission, q.Overwrite)
 	case "stop":
 		if s := h.active[q.Kind]; s != nil {
 			s.shutdown()
@@ -96,12 +104,23 @@ func (h *serviceHub) handle(w http.ResponseWriter, r *http.Request) {
 		panic("不支持的操作")
 	}
 	active := map[string]M{}
+	visitors := []clientVisit{}
+	warning := false
 	for k, s := range h.active {
-		active[k] = M{"IP": s.Bind, "Port": s.Port, "Peer": s.Peer, "File": s.name, "Directory": s.root != nil, "Firewall": s.firewall, "Lease": s.Lease, "MAC": s.MAC, "LeaseEnd": s.LeaseEnd, "Access": s.Access}
+		rows, warn := s.tracker.snapshot()
+		visitors = append(visitors, rows...)
+		warning = warning || warn
+		mode, overwrite := s.permission()
+		active[k] = M{"Permission": mode, "Overwrite": overwrite, "IP": s.Bind, "Port": s.Port, "Peer": s.Peer, "File": s.name, "Directory": s.root != nil && !s.single, "Firewall": s.firewall, "Lease": s.Lease, "MAC": s.MAC, "LeaseEnd": s.LeaseEnd, "Access": s.Access}
 	}
-	jsonOut(w, M{"Active": active, "Pending": len(h.pending), "Logs": h.logs, "IPs": localIPs()})
+	jsonOut(w, M{"Visitors": visitors, "Warning": warning, "Active": active, "Pending": len(h.pending), "Logs": h.logs, "IPs": localIPs()})
 }
 func (s *localService) shutdown() {
+	s.policy.mu.Lock()
+	s.policy.revision++
+	s.policy.mode = "read"
+	s.policy.mu.Unlock()
+	s.tracker.shutdown()
 	if s.cancel != nil {
 		s.cancel()
 	}
@@ -118,9 +137,6 @@ func (s *localService) shutdown() {
 	if s.ruleID != "" {
 		s.hub.withdraw(s.ruleID)
 		s.ruleID = ""
-	}
-	if s.file != nil {
-		s.file.Close()
 	}
 }
 func (s *localService) start() {
@@ -146,6 +162,10 @@ func (s *localService) start() {
 				panic("请选择文件或目录")
 			}
 			s.openShare()
+			if s.Permission == "" {
+				s.Permission = "read"
+			}
+			s.setPermission(s.Permission, s.Overwrite)
 		}
 	default:
 		panic("未知服务")
@@ -173,7 +193,7 @@ func (s *localService) start() {
 		}
 		s.enableSharing()
 		if s.Kind == "HTTP" {
-			srv := &http.Server{Handler: http.HandlerFunc(s.download), ReadTimeout: 8 * time.Second, WriteTimeout: 5 * time.Minute, IdleTimeout: 10 * time.Second, MaxHeaderBytes: 16384}
+			srv := &http.Server{ConnState: s.httpState, Handler: http.NewCrossOriginProtection().Handler(http.HandlerFunc(s.download)), ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 5 * time.Minute, WriteTimeout: 5 * time.Minute, IdleTimeout: 10 * time.Second, MaxHeaderBytes: 16384}
 			s.close = func() { srv.Close(); l.Close() }
 			go srv.Serve(l)
 		} else {
@@ -208,9 +228,14 @@ func (s *localService) listenUDP(sock *net.UDPConn) {
 		data := buf[:n]
 		switch s.Kind {
 		case "Syslog":
+			s.observe(addr.String(), "接收日志", 1)
 			s.log(addr.IP.String() + " · " + string(data))
 		case "TFTP":
-			if n < 6 || n > 512 || binary.BigEndian.Uint16(data) != 1 {
+			if n < 6 || n > 512 {
+				continue
+			}
+			op := binary.BigEndian.Uint16(data[:2])
+			if op != 1 && op != 2 {
 				continue
 			}
 			parts := bytes.Split(data[2:], []byte{0})
@@ -218,18 +243,28 @@ func (s *localService) listenUDP(sock *net.UDPConn) {
 				continue
 			}
 			rel, valid := sharePath("", string(parts[0]), false)
-			if !valid || rel == "" {
+			if (op == 1 && !s.canRead()) || (op == 2 && !s.canWrite()) {
+				sock.WriteToUDP([]byte("\x00\x05\x00\x02Access denied\x00"), addr)
+				continue
+			}
+			if !valid || rel == "" || (op == 2 && bytes.HasSuffix(parts[0], []byte("/"))) {
 				sock.WriteToUDP([]byte("\x00\x05\x00\x01Not found\x00"), addr)
 				continue
 			}
 			select {
 			case s.slots <- struct{}{}:
-				go func() { defer func() { <-s.slots }(); s.tftp(addr, rel) }()
+				action := "读取请求"
+				if op == 2 {
+					action = "上传请求"
+				}
+				s.observe(addr.String(), action, 1)
+				go func() { defer func() { <-s.slots }(); s.tftp(addr, rel, op == 2) }()
 			default:
 			}
 		case "RADIUS":
 			if reply, result := s.radiusReply(data); reply != nil {
 				sock.WriteToUDP(reply, addr)
+				s.observe(addr.String(), result, 1)
 				s.log(addr.IP.String() + " · " + result)
 			}
 		case "DHCP":
@@ -245,12 +280,13 @@ func (s *localService) listenUDP(sock *net.UDPConn) {
 				if e != nil {
 					msg = e.Error()
 				}
+				s.observe(addr.String()+" · "+net.HardwareAddr(reply[28:34]).String(), msg+" → "+net.IP(reply[16:20]).String(), 1)
 				s.log(msg + " · " + net.HardwareAddr(reply[28:34]).String() + " → " + net.IP(reply[16:20]).String())
 			}
 		}
 	}
 }
-func (s *localService) tftp(addr *net.UDPAddr, rel string) {
+func (s *localService) tftp(addr *net.UDPAddr, rel string, upload bool) {
 	c, e := net.DialUDP("udp4", &net.UDPAddr{IP: net.ParseIP(s.Bind)}, addr)
 	if e != nil {
 		return
@@ -258,6 +294,10 @@ func (s *localService) tftp(addr *net.UDPAddr, rel string) {
 	defer c.Close()
 	cancel := context.AfterFunc(s.ctx, func() { c.Close() })
 	defer cancel()
+	if upload {
+		s.receiveTFTP(c, addr, rel)
+		return
+	}
 	reader, e := s.readShared(rel)
 	if e != nil {
 		c.Write([]byte("\x00\x05\x00\x01Not found\x00"))
@@ -293,6 +333,7 @@ func (s *localService) tftp(addr *net.UDPAddr, rel string) {
 			return
 		}
 		if n < 512 {
+			s.observe(addr.String(), "已传输", 0)
 			s.log(addr.IP.String() + " · 已传输 " + rel)
 			return
 		}

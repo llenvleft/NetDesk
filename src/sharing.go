@@ -115,24 +115,37 @@ func (s *localService) openShare() {
 	if s.ShareMode == "directory" || !fi.Mode().IsRegular() {
 		panic("请核对共享类型，只支持普通文件或目录")
 	}
-	s.file, e = os.Open(s.File)
+	s.single = true
+	s.root, e = os.OpenRoot(filepath.Dir(s.File))
 	check(e)
-	info, e := s.file.Stat()
+	if !validName(s.name) {
+		panic("请核对共享文件名")
+	}
+	f, e := s.root.Open(s.name)
+	check(e)
+	defer f.Close()
+	info, e := f.Stat()
 	check(e)
 	if !os.SameFile(fi, info) {
 		panic("文件已更改，请重新选择")
 	}
-	s.size = info.Size()
-	if s.Kind == "TFTP" && s.size >= 65535*512 {
+	s.policy.singleInfo = fi
+	if s.Kind == "TFTP" && fi.Size() > maxTFTPSize {
 		panic("TFTP 文件必须小于 65535 × 512 字节")
 	}
 }
 func (s *localService) entry(rel string) (fs.FileInfo, error) {
-	if s.root == nil {
+	if s.single {
 		if rel != s.name {
 			return nil, fs.ErrNotExist
 		}
-		return s.file.Stat()
+		s.policy.mu.RLock()
+		defer s.policy.mu.RUnlock()
+		info, e := s.root.Lstat(rel)
+		if e != nil || !os.SameFile(info, s.policy.singleInfo) {
+			return nil, fs.ErrNotExist
+		}
+		return info, nil
 	}
 	if rel == "" {
 		return s.root.Stat(".")
@@ -160,9 +173,12 @@ func (s *localService) isDir(rel string) bool {
 	return e == nil && fi.IsDir()
 }
 func (s *localService) list(rel string) ([]fs.FileInfo, error) {
-	if s.root == nil {
+	if !s.canRead() {
+		return nil, fs.ErrPermission
+	}
+	if s.single {
 		fi, e := s.entry(s.name)
-		if rel != "" {
+		if rel != "" || e != nil {
 			return nil, fs.ErrNotExist
 		}
 		return []fs.FileInfo{fi}, e
@@ -209,12 +225,12 @@ func (f *shareReader) Close() {
 	}
 }
 func (s *localService) readShared(rel string) (*shareReader, error) {
+	if !s.canRead() {
+		return nil, fs.ErrPermission
+	}
 	fi, e := s.entry(rel)
 	if e != nil || !fi.Mode().IsRegular() {
 		return nil, fs.ErrNotExist
-	}
-	if s.root == nil {
-		return &shareReader{io.NewSectionReader(s.file, 0, s.size), nil, fi}, nil
 	}
 	f, e := s.root.Open(filepath.FromSlash(rel))
 	if e != nil {
@@ -231,24 +247,41 @@ func (s *localService) readShared(rel string) (*shareReader, error) {
 func (s *localService) download(w http.ResponseWriter, r *http.Request) {
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
 	rel, valid := sharePath("", r.URL.Path, false)
-	if !s.allowed(ip) || !valid || r.Method != "GET" && r.Method != "HEAD" {
+	if !s.allowed(ip) || !valid {
 		http.NotFound(w, r)
 		return
 	}
+
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Cache-Control", "no-store")
-	if s.root == nil && rel == "" {
+	switch r.Method {
+	case "POST", "PUT":
+		s.httpUpload(w, r, rel, ip)
+		return
+	case "GET", "HEAD":
+	default:
+		http.Error(w, "不支持此操作", 405)
+		return
+	}
+	s.observe(r.RemoteAddr, r.Method+" 请求", 1)
+	mode, overwrite := s.permission()
+	read, write := mode != "write", mode != "read"
+	if s.single && rel == "" && !write {
 		rel = s.name
 	}
-	if s.root != nil && s.isDir(rel) {
+	if (!s.single && s.isDir(rel)) || (s.single && rel == "") {
 		if !strings.HasSuffix(r.URL.Path, "/") {
 			dest := &url.URL{Path: "/" + rel + "/"}
 			http.Redirect(w, r, dest.String(), http.StatusTemporaryRedirect)
 			return
 		}
-		items, e := s.list(rel)
+		var items []fs.FileInfo
+		var e error
+		if read {
+			items, e = s.list(rel)
+		}
 		if e != nil {
 			http.NotFound(w, r)
 			return
@@ -258,7 +291,24 @@ func (s *localService) download(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "HEAD" {
 			return
 		}
-		fmt.Fprintf(w, "<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content='width=device-width'><title>NetDesk 文件共享</title><h2>NetDesk · /%s</h2><ul>", html.EscapeString(rel))
+		io.WriteString(w, sharePage)
+		label := map[string]string{"read": "只读", "write": "仅上传", "both": "读写"}[mode]
+		fmt.Fprintf(w, `<header><strong>NetDesk</strong>文件共享<span>%s</span></header><main><h2>/%s</h2>`, label, html.EscapeString(rel))
+		if write {
+			hint := "仅接收新文件，不会覆盖已有文件"
+			if overwrite {
+				hint = "允许覆盖同名文件"
+			}
+			if s.single {
+				hint = "仅可上传同名文件并覆盖 " + s.name
+			}
+			fmt.Fprintf(w, `<form method="post" enctype="multipart/form-data"><label for="upload">上传到当前目录</label><p>%s · 最大 2 GiB</p><div><input id="upload" required type="file" name="file"><button type="submit">上传文件</button></div></form>`, html.EscapeString(hint))
+		}
+		if !read {
+			io.WriteString(w, "<p>仅上传模式，不能浏览或下载文件。</p></main></html>")
+			return
+		}
+		fmt.Fprintf(w, "<h3>共享内容 · %d 项</h3><ul>", len(items))
 		if rel != "" {
 			io.WriteString(w, "<li><a href=\"../\">上一级目录</a></li>")
 		}
@@ -271,9 +321,13 @@ func (s *localService) download(w http.ResponseWriter, r *http.Request) {
 				href += "/"
 				size = ""
 			}
-			fmt.Fprintf(w, "<li><a href=\"%s\">%s</a>%s</li>", html.EscapeString(href), html.EscapeString(name), size)
+			fmt.Fprintf(w, "<li><a href=\"%s\">%s</a><small>%s</small></li>", html.EscapeString(href), html.EscapeString(name), size)
 		}
-		io.WriteString(w, "</ul></html>")
+		io.WriteString(w, "</ul></main></html>")
+		return
+	}
+	if !read {
+		http.Error(w, "仅上传模式", 403)
 		return
 	}
 	file, e := s.readShared(rel)

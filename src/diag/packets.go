@@ -26,6 +26,7 @@ type packet struct {
 }
 
 const (
+	fin = 1
 	syn = 2
 	rst = 4
 	ack = 16
@@ -162,6 +163,7 @@ func (p *packet) decode(link uint32, b []byte) {
 			return
 		}
 		p.Proto = "UDP"
+		p.DataLen = int(be.Uint16(b[4:])) - 8
 		p.SP, p.DP = be.Uint16(b), be.Uint16(b[2:])
 		if (p.SP == 53 || p.DP == 53) && len(b) >= 20 && be.Uint16(b[4:]) >= 20 {
 			p.Proto = "DNS"
@@ -184,84 +186,8 @@ type endpoint struct {
 	src, dst string
 	sp, dp   uint16
 }
-type opening struct {
-	client, server uint32
-	replied        bool
-}
 type segment struct {
 	endpoint
 	seq  uint32
 	size int
-}
-
-func advise(rows []packet) []string {
-	var complete, pending, rejected, resets, synRetries, repeats, failures, notFound int
-	handshakes := make(map[endpoint]opening)
-	segments := make(map[segment]int64)
-	for _, p := range rows {
-		if p.dnsError != 0 {
-			failures++
-			if p.dnsError == 3 {
-				notFound++
-			}
-		}
-		if p.Proto != "TCP" {
-			continue
-		}
-		key := endpoint{p.Src, p.Dst, p.SP, p.DP}
-		rev := endpoint{p.Dst, p.Src, p.DP, p.SP}
-		switch {
-		case p.flags&rst != 0:
-			resets++
-			if _, ok := handshakes[rev]; ok {
-				rejected++
-			}
-			delete(handshakes, key)
-			delete(handshakes, rev)
-		case p.flags&(syn|ack) == syn:
-			if h, ok := handshakes[key]; ok && h.client == p.Seq {
-				synRetries++
-			} else {
-				handshakes[key] = opening{client: p.Seq}
-			}
-		case p.flags&(syn|ack) == syn|ack:
-			if h, ok := handshakes[rev]; ok && p.Ack == h.client+1 {
-				h.server, h.replied = p.Seq, true
-				handshakes[rev] = h
-			}
-		case p.flags&ack != 0:
-			if h, ok := handshakes[key]; ok && h.replied && p.Ack == h.server+1 && p.Seq == h.client+1 {
-				complete++
-				delete(handshakes, key)
-			}
-		}
-		if p.DataLen > 0 && p.flags&(syn|rst) == 0 {
-			k := segment{key, p.Seq, p.DataLen}
-			if last, ok := segments[k]; ok && p.Time >= last && p.Time-last <= 60000 {
-				repeats++
-			}
-			segments[k] = p.Time
-		}
-	}
-	pending = len(handshakes)
-	var notes []string
-	if complete+pending+rejected > 0 {
-		notes = append(notes, fmt.Sprintf("TCP 握手完整 %d 次，未见完整握手 %d 次，收到复位 %d 次。", complete, pending, rejected))
-	}
-	if pending > 0 {
-		notes = append(notes, "请确认抓包覆盖了整个连接过程，并核对反向路由和服务端应答。")
-	}
-	if resets > 0 {
-		notes = append(notes, fmt.Sprintf("检测到 %d 个 RST 包，核对目标端口是否监听及防火墙策略。", resets))
-	}
-	if synRetries+repeats > 0 {
-		notes = append(notes, fmt.Sprintf("重复 SYN %d 次，60 秒内同方向、同序号且等长的数据段重复 %d 次。可能存在重传、丢包或重复采集，建议对照两端记录。", synRetries, repeats))
-	}
-	if failures > 0 {
-		notes = append(notes, fmt.Sprintf("UDP DNS 错误应答 %d 次，其中域名不存在 %d 次。核对域名和 DNS 服务器。", failures, notFound))
-	}
-	if len(notes) == 0 && len(rows) > 0 {
-		notes = append(notes, "当前缓存中未见完整握手、复位、疑似重传或 DNS 错误应答。")
-	}
-	return notes
 }

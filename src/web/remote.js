@@ -1,3 +1,4 @@
+import { sshFiles } from "./ssh-files.js";
 import { terminalClipboard } from "./terminal-clipboard.js";
 import { terminalLibrary, sameDestination } from "./terminal-library.js";
 import { api, field, opt, busy, toast } from "./lib.js";
@@ -15,15 +16,19 @@ const colors = {
   cursor: "#47e1c1",
   selectionBackground: "#365b7b",
 };
-const encodings = [
-  ["utf-8", "UTF-8"],
-  ["gbk", "GBK / CP936（简体中文）"],
-  ["gb18030", "GB18030"],
-  ["big5", "Big5 / CP950（繁体中文）"],
-  ["windows-1252", "Windows-1252（西欧）"],
-  ["shift_jis", "Shift JIS（日文）"],
-  ["euc-kr", "EUC-KR（韩文）"],
-];
+function terminalDecoder(encoding) {
+  if (!encoding.Upper) return new TextDecoder(encoding.ID);
+  const table = Array.from(encoding.Upper);
+  return {
+    decode(data) {
+      let text = "";
+      for (const byte of new Uint8Array(data))
+        text += byte < 128 ? String.fromCharCode(byte) : table[byte - 128];
+      return text;
+    },
+  };
+}
+
 const input = (name, props = "") =>
   `<input name="${name}" autocomplete="off" spellcheck="false" ${props}>`;
 const select = (name, rows) =>
@@ -229,7 +234,7 @@ function createWorkspace(info) {
     item.panel =
       group.key === "desktop"
         ? desktopPanel(box, info, profile)
-        : terminalPanel(box, group.key, changed, item, profile);
+        : terminalPanel(box, group.key, changed, item, profile, info);
     box.querySelector("form").addEventListener("input", (e) => {
       if (["Host", "Device"].includes(e.target.name)) refresh(group);
     });
@@ -308,7 +313,7 @@ function createWorkspace(info) {
   return { root, show, importRows: library.importRows };
 }
 
-function terminalPanel(box, kind, changed, item, profile) {
+function terminalPanel(box, kind, changed, item, profile, info) {
   const ssh = kind === "ssh",
     serial = kind === "serial",
     name = ssh ? "SSH" : serial ? "串口" : "Telnet";
@@ -381,6 +386,7 @@ function terminalPanel(box, kind, changed, item, profile) {
       ${I("terminal", 18)}<b>${name}</b><span class="rc-state">未连接</span>
       <span class="grow rc-target"></span>
       <label>编码 <select class="rc-code" aria-label="终端编码"></select></label>
+      ${ssh ? '<button class="rc-files" disabled title="拖入文件或选择文件上传，浏览远端文件并下载">文件传输</button>' : ""}
       <span class="rc-clipboard"><button class="rc-copy" title="复制选区 · ⌘C 或 Ctrl+Shift+C" disabled>复制</button>
       <button class="rc-paste" title="粘贴纯文本 · ⌘V 或 Ctrl+Shift+V" disabled>粘贴</button></span>
       <button class="rc-clear" title="清除终端内容">清屏</button>
@@ -395,7 +401,7 @@ function terminalPanel(box, kind, changed, item, profile) {
       </div>
     </div>
     <div class="rc-status"><span>${ssh ? "SSH 2" : serial ? "Serial" : "Telnet"} · xterm</span><span class="rc-dims"></span>
-    <span class="grow"></span>选中文字后复制 · 无选区时 Ctrl+C 发送中断</div>
+    <span class="grow"></span>${ssh ? "可拖入文件上传 · " : ""}选中文字后复制 · 无选区时 Ctrl+C 发送中断</div>
   </div>`;
   const form = get("form"),
     f = form.elements,
@@ -405,28 +411,26 @@ function terminalPanel(box, kind, changed, item, profile) {
     error = get(".rc-err"),
     screen = get(".rc-screen"),
     idle = get(".rc-idle");
-  let term,
-    fit,
-    session,
-    system = "utf-8",
-    decoder,
-    observer;
+  let term, fit, session, decoder, observer;
+  const files = ssh ? sshFiles(box, () => session) : null;
+  const system = info.SystemCharset;
+  const encodings = new Map(info.Encodings.map((c) => [c.ID, c]));
   const charset = () => (code.value === "default" ? system : code.value);
-  function setCodes(value) {
-    const prev = code.value;
-    system = value;
-    const label =
-      encodings
-        .find(([k]) => k === system)?.[1]
-        .split(/[（/]/)[0]
-        .trim() || system;
-    code.innerHTML =
-      opt("default", "SecureCRT Default · " + label) +
-      encodings.map((x) => opt(...x)).join("");
-    code.value = prev || "default";
-    decoder = new TextDecoder(charset());
+  const label = encodings.get(system).Label.split(/[（/]/)[0].trim();
+  code.add(new Option("SecureCRT Default · " + label, "default"));
+  let group;
+  for (const { ID, Label, Group } of info.Encodings) {
+    if (group?.label !== Group) {
+      group = document.createElement("optgroup");
+      group.label = Group;
+      code.append(group);
+    }
+    group.append(new Option(Label, ID));
   }
-  setCodes(system);
+  const resetDecoder = () => {
+    decoder = terminalDecoder(encodings.get(charset()));
+    code.title = code.selectedOptions[0].textContent;
+  };
   if (kind === "telnet") f.EOL.value = "CRLF";
   let preferredDevice = profile?.Device || "";
   if (profile) {
@@ -448,14 +452,14 @@ function terminalPanel(box, kind, changed, item, profile) {
     }
     code.value = profile.Charset;
   }
+  resetDecoder();
   code.onchange = () => {
-    decoder = new TextDecoder(charset());
+    resetDecoder();
     error.textContent = "";
     if (session?.id) term.focus();
   };
   async function options() {
     const data = await request({ Op: "options" });
-    if (data.Charset !== system) setCodes(data.Charset);
     if (!serial || session || disposed) return;
     const prev = f.Device.value || preferredDevice;
     const ports = data.Ports || [];
@@ -574,6 +578,7 @@ function terminalPanel(box, kind, changed, item, profile) {
   credentials();
   function setState(tag, target = "") {
     credentials();
+    files?.(!!session?.id);
     status.textContent = tag;
     get(".rc-paste").disabled = !session?.id;
     status.classList.toggle("active", !!session?.id);
@@ -778,7 +783,7 @@ function terminalPanel(box, kind, changed, item, profile) {
           ready = true;
           clear();
           idle.hidden = true;
-          decoder = new TextDecoder(charset());
+          resetDecoder();
           term.options.disableStdin = false;
           setState("已连接", result.Target);
           if (screen.clientWidth) term.focus();
@@ -828,8 +833,7 @@ function terminalPanel(box, kind, changed, item, profile) {
       setState(s.id ? "已断开" : "未连接");
     }
   };
-  let initialized = false,
-    disposed = false;
+  let disposed = false;
   return {
     credentials,
     snapshot() {
@@ -869,11 +873,10 @@ function terminalPanel(box, kind, changed, item, profile) {
       term?.dispose();
     },
     show() {
-      if (!initialized || (serial && !session))
+      if (serial && !session)
         options().catch((e) => {
           error.textContent = e.message;
         });
-      initialized = true;
       init();
       dimensions();
       if (session?.id) term.focus();

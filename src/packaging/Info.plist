@@ -7,8 +7,8 @@
 <key>CFBundleDisplayName</key><string>NetDesk</string>
 <key>CFBundleIconFile</key><string>desk.icns</string>
 <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
-<key>CFBundleShortVersionString</key><string>1.10.2</string>
-<key>CFBundleVersion</key><string>29</string>
+<key>CFBundleShortVersionString</key><string>1.10.3</string>
+<key>CFBundleVersion</key><string>34</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSLocationUsageDescription</key><string>仅在分析 Wi-Fi 时用于读取附近网络的名称和接入点地址。</string>

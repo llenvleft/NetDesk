@@ -15,6 +15,7 @@ dist/
 *.exe
 *.app/
 *.zip
+!示例/TCP握手与挥手示例.pcap
 !示例/离线分析示例.pcap
 !示例/间歇性建连失败示例.pcap
 
